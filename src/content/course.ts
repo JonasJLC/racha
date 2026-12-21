@@ -1,0 +1,602 @@
+import type { Lesson, Sentence, Unit, Word } from './types'
+
+const w = (es: string, en: string, note?: string): Word => ({ es, en, note })
+const s = (es: string, en: string, alt: { es?: string[]; en?: string[] } = {}): Sentence => ({
+  es,
+  en,
+  altEs: alt.es,
+  altEn: alt.en,
+})
+
+/** Proper names that sentences may use without teaching them. */
+export const NAMES = ['Ana', 'Pablo', 'Lucía', 'Madrid', 'Sevilla']
+
+export const course: Unit[] = [
+  {
+    id: 'u1',
+    title: 'First words',
+    es: 'Primeras palabras',
+    tip: {
+      title: 'Say it like in Spain',
+      body: [
+        'The h is always silent: hola sounds like “ola”.',
+        'In most of Spain, z and soft c (before e or i) sound like the th in “think”: gracias is “grathias”.',
+        'Questions and exclamations open with an upside-down mark: ¿cómo te llamas?',
+      ],
+    },
+    lessons: [
+      {
+        id: 'u1-l1',
+        title: 'Hello and goodbye',
+        words: [
+          w('hola', 'hello'),
+          w('adiós', 'goodbye'),
+          w('gracias', 'thank you'),
+          w('buenos días', 'good morning', 'Used until lunch, which in Spain is around two.'),
+          w('buenas noches', 'good night', 'Works both as a greeting late in the evening and as a goodbye.'),
+        ],
+        sentences: [
+          s('Hola, buenos días', 'Hello, good morning'),
+          s('Adiós, gracias', 'Goodbye, thank you'),
+          s('Gracias, buenas noches', 'Thank you, good night'),
+          s('Hola, buenas noches', 'Hello, good night'),
+          s('Adiós, buenas noches', 'Goodbye, good night'),
+        ],
+      },
+      {
+        id: 'u1-l2',
+        title: 'Yes, no, please',
+        words: [
+          w('sí', 'yes', 'With an accent. Without it, si means “if”.'),
+          w('no', 'no'),
+          w('por favor', 'please'),
+          w('perdón', 'sorry', 'Also how you say “excuse me” to get someone’s attention.'),
+          w('hasta luego', 'see you later', 'The everyday goodbye in Spain, even to strangers in a shop.'),
+        ],
+        sentences: [
+          s('Sí, por favor', 'Yes, please'),
+          s('No, gracias', 'No, thank you'),
+          s('Gracias, hasta luego', 'Thank you, see you later'),
+          s('No, perdón', 'No, sorry'),
+          s('Adiós, hasta luego', 'Goodbye, see you later'),
+        ],
+      },
+      {
+        id: 'u1-l3',
+        title: 'What is your name?',
+        words: [
+          w('yo', 'I', 'Usually left out, because the verb already says who.'),
+          w('soy', 'I am'),
+          w('me llamo', 'my name is', 'Literally “I call myself”.'),
+          w('¿cómo te llamas?', 'what is your name?'),
+          w('mucho gusto', 'nice to meet you', 'You will also hear encantado from a man and encantada from a woman.'),
+        ],
+        sentences: [
+          s('Hola, soy Pablo', 'Hello, I am Pablo'),
+          s('Me llamo Ana', 'My name is Ana'),
+          s('Hola, ¿cómo te llamas?', 'Hello, what is your name?'),
+          s('Me llamo Lucía, mucho gusto', 'My name is Lucía, nice to meet you'),
+          s('Perdón, ¿cómo te llamas?', 'Sorry, what is your name?'),
+          s('No, yo soy Ana', 'No, I am Ana'),
+        ],
+      },
+    ],
+  },
+  {
+    id: 'u2',
+    title: 'People',
+    es: 'Personas',
+    tip: {
+      title: 'Every noun has a gender',
+      body: [
+        'Masculine words take el (the) and un (a). Feminine words take la and una.',
+        'Most words ending in -o are masculine and most ending in -a are feminine: el niño, la niña.',
+        'Descriptions change to match: él es alto, ella es alta.',
+      ],
+    },
+    lessons: [
+      {
+        id: 'u2-l1',
+        title: 'Man, woman, child',
+        words: [
+          w('el hombre', 'the man'),
+          w('la mujer', 'the woman'),
+          w('el niño', 'the boy'),
+          w('la niña', 'the girl'),
+          w('es', 'is'),
+          w('un', 'a (masculine)', 'Before masculine words: un niño.'),
+          w('una', 'a (feminine)', 'Before feminine words: una niña.'),
+        ],
+        sentences: [
+          s('El hombre es Pablo', 'The man is Pablo'),
+          s('La mujer es Ana', 'The woman is Ana'),
+          s('La niña es Lucía', 'The girl is Lucía'),
+          s('Pablo es un niño', 'Pablo is a boy'),
+          s('Ana es una mujer', 'Ana is a woman'),
+          s('Lucía es una niña', 'Lucía is a girl'),
+        ],
+      },
+      {
+        id: 'u2-l2',
+        title: 'You, he, she',
+        words: [
+          w('tú', 'you', 'The accent matters: tu without it means “your”.'),
+          w('él', 'he', 'The accent matters: el without it means “the”.'),
+          w('ella', 'she'),
+          w('eres', 'you are'),
+          w('alto', 'tall (masculine)'),
+          w('alta', 'tall (feminine)'),
+        ],
+        sentences: [
+          s('Tú eres alto', 'You are tall', { es: ['Tú eres alta'] }),
+          s('Ella es alta', 'She is tall'),
+          s('Él es Pablo', 'He is Pablo'),
+          s('¿Eres Ana?', 'Are you Ana?'),
+          s('El niño es alto', 'The boy is tall'),
+          s('La mujer es alta', 'The woman is tall'),
+        ],
+      },
+      {
+        id: 'u2-l3',
+        title: 'Friends',
+        words: [
+          w('el amigo', 'the friend (male)'),
+          w('la amiga', 'the friend (female)'),
+          w('simpático', 'nice (masculine)', 'A false friend: it means nice or likeable, not sympathetic.'),
+          w('simpática', 'nice (feminine)'),
+          w('muy', 'very'),
+          w('y', 'and'),
+        ],
+        sentences: [
+          s('Pablo es un amigo', 'Pablo is a friend'),
+          s('Ana es muy simpática', 'Ana is very nice'),
+          s('El niño es alto y simpático', 'The boy is tall and nice', { en: ['The boy is nice and tall'] }),
+          s('Ella es una amiga', 'She is a friend'),
+          s('Eres muy simpático', 'You are very nice', { es: ['Eres muy simpática'] }),
+          s('Él es muy alto', 'He is very tall'),
+        ],
+      },
+    ],
+  },
+  {
+    id: 'u3',
+    title: 'At the bar',
+    es: 'En el bar',
+    tip: {
+      title: 'Ordering without fuss',
+      body: [
+        'Quiero (I want) with por favor is perfectly polite in a Spanish bar.',
+        'To make a sentence negative, put no before the verb: no quiero leche.',
+        'Agua is feminine but takes el, because el agua is easier to say than “la agua”.',
+      ],
+    },
+    lessons: [
+      {
+        id: 'u3-l1',
+        title: 'Something to drink',
+        words: [
+          w('quiero', 'I want'),
+          w('el café', 'the coffee', 'Also the place where you drink it.'),
+          w('el agua', 'the water'),
+          w('la cerveza', 'the beer', 'For a small draught beer, ask for una caña.'),
+          w('el pan', 'the bread'),
+        ],
+        sentences: [
+          s('Quiero un café, por favor', 'I want a coffee, please'),
+          s('Quiero agua', 'I want water'),
+          s('Una cerveza, por favor', 'A beer, please'),
+          s('No quiero cerveza', 'I don’t want beer'),
+          s('Quiero un café y agua', 'I want a coffee and water'),
+          s('Quiero pan, por favor', 'I want bread, please'),
+        ],
+      },
+      {
+        id: 'u3-l2',
+        title: 'With and without',
+        words: [
+          w('con', 'with'),
+          w('sin', 'without'),
+          w('la leche', 'the milk'),
+          w('el azúcar', 'the sugar'),
+          w('el zumo', 'the juice', 'The word in Spain. In Latin America it is jugo.'),
+        ],
+        sentences: [
+          s('Un café con leche, por favor', 'A coffee with milk, please'),
+          s('Quiero café sin azúcar', 'I want coffee without sugar'),
+          s('Quiero un zumo', 'I want a juice'),
+          s('Un café con leche y sin azúcar', 'A coffee with milk and without sugar'),
+          s('No quiero leche', 'I don’t want milk'),
+          s('Un zumo sin azúcar', 'A juice without sugar'),
+        ],
+      },
+      {
+        id: 'u3-l3',
+        title: 'Food and the bill',
+        words: [
+          w('la cuenta', 'the bill'),
+          w('la tortilla', 'the Spanish omelette', 'Egg and potato, nothing like the Mexican flatbread.'),
+          w('el jamón', 'the ham'),
+          w('quieres', 'you want'),
+          w('aquí tienes', 'here you are', 'What the waiter says when handing you something.'),
+        ],
+        sentences: [
+          s('La cuenta, por favor', 'The bill, please'),
+          s('¿Quieres una cerveza?', 'Do you want a beer?'),
+          s('Quiero pan con jamón', 'I want bread with ham'),
+          s('Sí, quiero tortilla y pan', 'Yes, I want Spanish omelette and bread'),
+          s('Aquí tienes la cuenta', 'Here is the bill', { en: ['Here you have the bill'] }),
+          s('¿Quieres café con leche?', 'Do you want coffee with milk?'),
+        ],
+      },
+    ],
+  },
+  {
+    id: 'u4',
+    title: 'Family and home',
+    es: 'Familia y casa',
+    tip: {
+      title: 'To have: tengo, tienes, tiene',
+      body: [
+        'The ending says who: tengo (I have), tienes (you have), tiene (he or she has).',
+        'Mi and tu stay the same for masculine and feminine: mi padre, mi madre.',
+        'Descriptions usually come after the noun: una casa grande.',
+      ],
+    },
+    lessons: [
+      {
+        id: 'u4-l1',
+        title: 'My family',
+        words: [
+          w('la madre', 'the mother'),
+          w('el padre', 'the father'),
+          w('el hermano', 'the brother'),
+          w('la hermana', 'the sister'),
+          w('mi', 'my'),
+          w('tu', 'your', 'No accent. With one, tú means “you”.'),
+        ],
+        sentences: [
+          s('Mi madre es Ana', 'My mother is Ana'),
+          s('Mi padre es muy alto', 'My father is very tall'),
+          s('¿Es Pablo tu hermano?', 'Is Pablo your brother?', { es: ['¿Pablo es tu hermano?'] }),
+          s('Mi hermana es simpática', 'My sister is nice'),
+          s('Tu madre es muy simpática', 'Your mother is very nice'),
+          s('Tu hermano es mi amigo', 'Your brother is my friend'),
+        ],
+      },
+      {
+        id: 'u4-l2',
+        title: 'I have, you have',
+        words: [
+          w('tengo', 'I have'),
+          w('tienes', 'you have'),
+          w('tiene', 'he or she has'),
+          w('el hijo', 'the son'),
+          w('la hija', 'the daughter'),
+        ],
+        sentences: [
+          s('Tengo un hermano', 'I have a brother'),
+          s('¿Tienes una hermana?', 'Do you have a sister?'),
+          s('Ella tiene un hijo', 'She has a son'),
+          s('Mi hermano tiene una hija', 'My brother has a daughter'),
+          s('Pablo tiene un hijo y una hija', 'Pablo has a son and a daughter'),
+          s('No tengo pan', 'I don’t have bread'),
+        ],
+      },
+      {
+        id: 'u4-l3',
+        title: 'Pets and houses',
+        words: [
+          w('el perro', 'the dog', 'Roll the rr. With a single r, pero means “but”.'),
+          w('el gato', 'the cat'),
+          w('la casa', 'the house'),
+          w('grande', 'big', 'The same for masculine and feminine.'),
+          w('pequeño', 'small (masculine)'),
+          w('pequeña', 'small (feminine)'),
+        ],
+        sentences: [
+          s('Tengo un perro', 'I have a dog'),
+          s('Mi gato es pequeño', 'My cat is small'),
+          s('La casa es grande', 'The house is big'),
+          s('¿Tienes un gato?', 'Do you have a cat?'),
+          s('Mi casa es muy pequeña', 'My house is very small'),
+          s('El perro tiene una casa pequeña', 'The dog has a small house'),
+        ],
+      },
+    ],
+  },
+  {
+    id: 'u5',
+    title: 'Numbers and prices',
+    es: 'Números y precios',
+    tip: {
+      title: 'More than one',
+      body: [
+        'Add -s after a vowel (gato, gatos) and -es after a consonant (mujer, mujeres).',
+        'Hermanos can mean brothers, or brothers and sisters together.',
+        'In Spanish you have years: tengo ocho años means “I am eight”.',
+      ],
+    },
+    lessons: [
+      {
+        id: 'u5-l1',
+        title: 'One to five',
+        words: [
+          w('uno', 'one', 'Becomes un or una before a noun.'),
+          w('dos', 'two'),
+          w('tres', 'three'),
+          w('cuatro', 'four'),
+          w('cinco', 'five'),
+        ],
+        sentences: [
+          s('Dos cafés, por favor', 'Two coffees, please'),
+          s('Tengo dos hermanos', 'I have two brothers', { en: ['I have two siblings'] }),
+          s('Tres cervezas, por favor', 'Three beers, please'),
+          s('Tengo tres gatos', 'I have three cats'),
+          s('Ana tiene cuatro hijas', 'Ana has four daughters'),
+          s('Tengo cinco amigos', 'I have five friends', { es: ['Tengo cinco amigas'] }),
+        ],
+      },
+      {
+        id: 'u5-l2',
+        title: 'Six to ten',
+        words: [
+          w('seis', 'six'),
+          w('siete', 'seven'),
+          w('ocho', 'eight'),
+          w('nueve', 'nine'),
+          w('diez', 'ten'),
+        ],
+        sentences: [
+          s('Mi padre tiene seis hermanos', 'My father has six brothers', { en: ['My father has six siblings'] }),
+          s('Pablo tiene siete amigos', 'Pablo has seven friends'),
+          s('Ocho cafés y diez cervezas', 'Eight coffees and ten beers'),
+          s('Quiero nueve zumos, por favor', 'I want nine juices, please'),
+          s('¿Tienes diez gatos?', 'Do you have ten cats?'),
+        ],
+      },
+      {
+        id: 'u5-l3',
+        title: 'How much, how old',
+        words: [
+          w('¿cuánto cuesta?', 'how much does it cost?'),
+          w('el euro', 'the euro'),
+          w('son', 'they are', 'Also used for totals: son diez euros.'),
+          w('el año', 'the year', 'Mind the ñ. Without it the word means something rude.'),
+          w('¿cuántos años tienes?', 'how old are you?', 'Literally “how many years do you have?”'),
+        ],
+        sentences: [
+          s('¿Cuánto cuesta la tortilla?', 'How much does the Spanish omelette cost?'),
+          s('El zumo cuesta tres euros', 'The juice costs three euros'),
+          s('Son diez euros, por favor', 'That is ten euros, please', { en: ['It is ten euros, please', 'They are ten euros, please'] }),
+          s('Hola, ¿cuántos años tienes?', 'Hello, how old are you?'),
+          s('El niño tiene ocho años', 'The boy is eight years old'),
+          s('¿Cuánto cuesta un café?', 'How much does a coffee cost?'),
+        ],
+      },
+    ],
+  },
+  {
+    id: 'u6',
+    title: 'Around town',
+    es: 'Por la ciudad',
+    tip: {
+      title: 'Two ways to say “is”',
+      body: [
+        'Es says what something is: es una casa. Está says where it is: está aquí.',
+        'A (to) and el melt into al: voy al baño. With la nothing changes: voy a la playa.',
+        'Voy covers both “I go” and “I am going”.',
+      ],
+    },
+    lessons: [
+      {
+        id: 'u6-l1',
+        title: 'Where is it?',
+        words: [
+          w('¿dónde está?', 'where is it?'),
+          w('el baño', 'the bathroom'),
+          w('la estación', 'the station'),
+          w('la playa', 'the beach'),
+          w('aquí', 'here'),
+          w('allí', 'there'),
+        ],
+        sentences: [
+          s('¿Dónde está el baño?', 'Where is the bathroom?'),
+          s('La estación está aquí', 'The station is here'),
+          s('La playa está allí', 'The beach is there'),
+          s('Perdón, ¿dónde está la estación?', 'Sorry, where is the station?'),
+          s('El baño está allí', 'The bathroom is there'),
+          s('¿Dónde está tu casa?', 'Where is your house?'),
+        ],
+      },
+      {
+        id: 'u6-l2',
+        title: 'Left, right, straight on',
+        words: [
+          w('a la derecha', 'on the right'),
+          w('a la izquierda', 'on the left'),
+          w('todo recto', 'straight ahead'),
+          w('cerca', 'near'),
+          w('lejos', 'far'),
+        ],
+        sentences: [
+          s('El baño está a la derecha', 'The bathroom is on the right'),
+          s('La estación está a la izquierda', 'The station is on the left'),
+          s('Todo recto y a la derecha', 'Straight ahead and on the right'),
+          s('La playa está muy cerca', 'The beach is very near'),
+          s('Mi casa está lejos', 'My house is far'),
+          s('¿Está lejos la playa?', 'Is the beach far?', { es: ['¿La playa está lejos?', '¿Está la playa lejos?'] }),
+        ],
+      },
+      {
+        id: 'u6-l3',
+        title: 'Getting there',
+        words: [
+          w('voy', 'I go'),
+          w('vas', 'you go'),
+          w('al', 'to the (masculine)', 'Short for a + el.'),
+          w('el metro', 'the metro'),
+          w('el tren', 'the train'),
+          w('en', 'in', 'With transport it means “by”: en tren.'),
+        ],
+        sentences: [
+          s('Voy a la playa', 'I am going to the beach', { en: ['I go to the beach'] }),
+          s('¿Vas a la estación?', 'Are you going to the station?', { en: ['Do you go to the station?'] }),
+          s('Voy en metro', 'I am going by metro', { en: ['I go by metro'] }),
+          s('Voy al baño', 'I am going to the bathroom', { en: ['I go to the bathroom'] }),
+          s('¿Vas en tren?', 'Are you going by train?', { en: ['Do you go by train?'] }),
+          s('Voy a casa', 'I am going home', { en: ['I go home'] }),
+        ],
+      },
+    ],
+  },
+  {
+    id: 'u7',
+    title: 'Every day',
+    es: 'Cada día',
+    tip: {
+      title: 'Verbs that end in -o',
+      body: [
+        'For most verbs, -o at the end means “I”: hablo, como, bebo, trabajo, vivo.',
+        'For verbs like hablar, -as means “you”: hablas.',
+        'Spanish uses the same form for “I speak” and “I am speaking”.',
+      ],
+    },
+    lessons: [
+      {
+        id: 'u7-l1',
+        title: 'Speaking Spanish',
+        words: [
+          w('hablo', 'I speak'),
+          w('hablas', 'you speak'),
+          w('español', 'Spanish'),
+          w('inglés', 'English'),
+          w('un poco de', 'a little'),
+        ],
+        sentences: [
+          s('Hablo inglés', 'I speak English'),
+          s('¿Hablas español?', 'Do you speak Spanish?'),
+          s('Hablo un poco de español', 'I speak a little Spanish'),
+          s('Perdón, no hablo español', 'Sorry, I don’t speak Spanish'),
+          s('Hablo español con mi amiga', 'I speak Spanish with my friend', { es: ['Hablo español con mi amigo'] }),
+          s('Hola, ¿hablas inglés?', 'Hello, do you speak English?'),
+        ],
+      },
+      {
+        id: 'u7-l2',
+        title: 'Eat, drink, work, live',
+        words: [
+          w('como', 'I eat', 'No accent. With one, cómo means “how”.'),
+          w('bebo', 'I drink'),
+          w('trabajo', 'I work'),
+          w('vivo', 'I live'),
+          w('cerca de', 'near to'),
+        ],
+        sentences: [
+          s('Vivo en Madrid', 'I live in Madrid'),
+          s('Trabajo en casa', 'I work at home', { en: ['I work from home'] }),
+          s('Bebo café con leche', 'I drink coffee with milk'),
+          s('No como jamón', 'I don’t eat ham'),
+          s('Como tortilla con pan', 'I eat Spanish omelette with bread'),
+          s('Vivo cerca de la playa', 'I live near the beach'),
+        ],
+      },
+      {
+        id: 'u7-l3',
+        title: 'Today and tomorrow',
+        words: [
+          w('hoy', 'today'),
+          w('mañana', 'tomorrow', 'Also “morning”: la mañana.'),
+          w('ahora', 'now'),
+          w('siempre', 'always'),
+          w('estudio', 'I study'),
+        ],
+        sentences: [
+          s('Hoy trabajo en casa', 'Today I work at home', { es: ['Trabajo en casa hoy'], en: ['I work at home today'] }),
+          s('Ahora estudio español', 'Now I study Spanish', { es: ['Estudio español ahora'], en: ['I study Spanish now'] }),
+          s('Mañana voy a la playa', 'Tomorrow I am going to the beach', { es: ['Voy a la playa mañana'], en: ['I am going to the beach tomorrow', 'Tomorrow I go to the beach'] }),
+          s('Siempre bebo agua', 'I always drink water', { es: ['Bebo siempre agua'] }),
+          s('Hoy estudio y mañana trabajo', 'Today I study and tomorrow I work', { en: ['I study today and I work tomorrow'] }),
+          s('Siempre voy en metro', 'I always go by metro', { es: ['Voy siempre en metro'] }),
+        ],
+      },
+    ],
+  },
+  {
+    id: 'u8',
+    title: 'Likes and plans',
+    es: 'Gustos y planes',
+    tip: {
+      title: 'Vosotros, the Spanish “you all”',
+      body: [
+        'In Spain you say vosotros to a group of friends. Its verbs end in -áis, -éis or -ís: queréis, tenéis.',
+        'Me gusta literally means “it pleases me”, so the thing you like comes after it.',
+        'Things you like in general keep their article: me gusta el café.',
+      ],
+    },
+    lessons: [
+      {
+        id: 'u8-l1',
+        title: 'What I like',
+        words: [
+          w('me gusta', 'I like'),
+          w('te gusta', 'you like'),
+          w('mucho', 'a lot'),
+          w('la música', 'the music'),
+          w('el fútbol', 'the football'),
+          w('el vino', 'the wine'),
+        ],
+        sentences: [
+          s('Me gusta el café', 'I like coffee'),
+          s('¿Te gusta la música?', 'Do you like music?'),
+          s('Me gusta mucho el fútbol', 'I like football a lot', { es: ['Me gusta el fútbol mucho'] }),
+          s('No me gusta el vino', 'I don’t like wine'),
+          s('Me gusta mucho la playa', 'I like the beach a lot', { es: ['Me gusta la playa mucho'] }),
+          s('¿Te gusta el jamón?', 'Do you like ham?'),
+        ],
+      },
+      {
+        id: 'u8-l2',
+        title: 'We and you all',
+        words: [
+          w('nosotros', 'we'),
+          w('vosotros', 'you all'),
+          w('somos', 'we are'),
+          w('sois', 'you all are'),
+          w('vamos', 'we go', 'Also “let’s go!”'),
+        ],
+        sentences: [
+          s('Nosotros somos amigos', 'We are friends'),
+          s('Vosotros sois muy simpáticos', 'You all are very nice'),
+          s('Vamos a la playa', 'We are going to the beach', { en: ['We go to the beach'] }),
+          s('¿Sois hermanos?', 'Are you all brothers?', { en: ['Are you all siblings?'] }),
+          s('Mañana vamos en tren', 'Tomorrow we are going by train', { es: ['Vamos en tren mañana'], en: ['Tomorrow we go by train', 'We are going by train tomorrow'] }),
+          s('Somos cinco', 'We are five', { en: ['There are five of us'] }),
+        ],
+      },
+      {
+        id: 'u8-l3',
+        title: 'A table for two',
+        words: [
+          w('queremos', 'we want'),
+          w('queréis', 'you all want'),
+          w('tenemos', 'we have'),
+          w('tenéis', 'you all have'),
+          w('la mesa', 'the table'),
+          w('para', 'for'),
+        ],
+        sentences: [
+          s('Queremos una mesa, por favor', 'We want a table, please'),
+          s('¿Tenéis una mesa para dos?', 'Do you all have a table for two?'),
+          s('¿Queréis una cerveza?', 'Do you all want a beer?'),
+          s('Tenemos dos hijos', 'We have two sons', { en: ['We have two children'] }),
+          s('¿Tenéis vino?', 'Do you all have wine?'),
+          s('Queremos dos cafés con leche', 'We want two coffees with milk'),
+        ],
+      },
+    ],
+  },
+]
+
+export const lessons: Lesson[] = course.flatMap((u) => u.lessons)
+export const wordsById = new Map(lessons.flatMap((l) => l.words).map((x) => [x.es, x]))
+export const sentencesById = new Map(lessons.flatMap((l) => l.sentences).map((x) => [x.es, x]))
