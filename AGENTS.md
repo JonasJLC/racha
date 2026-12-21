@@ -58,7 +58,7 @@ The streak is a wall of azulejos (`components/Tile.tsx`): the motif sits in the 
 Always use Conventional Commits:
 
 ```
-<type>[scope]: <description>
+<type>(<scope>): <description>
 
 - body_1
 - body_2
@@ -66,9 +66,10 @@ Always use Conventional Commits:
 ```
 
 - type: `feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert`
+- scope: always include one, naming the part of the app or project that changed, such as `course`, `lesson`, `review`, `streak`, `words`, `settings`, `speech`, `design`, `pwa`, `deploy` or `agents`
 - description: imperative, lowercase, no period, 72 characters or fewer
 - body: optional "- " bullets on what and why
-- breaking change: "!" after the type or scope, plus a `BREAKING CHANGE: <details>` footer
+- breaking change: "!" after the scope, plus a `BREAKING CHANGE: <details>` footer
 - only describe what is in the changes
 - wrap code, files and variables in single backticks
 - no `Co-Authored-By` or other AI attribution lines
