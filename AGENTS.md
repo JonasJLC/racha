@@ -71,6 +71,7 @@ Always use Conventional Commits:
 - breaking change: "!" after the type or scope, plus a `BREAKING CHANGE: <details>` footer
 - only describe what is in the changes
 - wrap code, files and variables in single backticks
+- no `Co-Authored-By` or other AI attribution lines
 - not too technical and not too long: write for a reader who hasn't seen the code, and explain the purpose before the mechanism
 
 When asked only to write a message, not to commit, return nothing but the message, in a fenced block with four backticks and the language tag `markdown`.
