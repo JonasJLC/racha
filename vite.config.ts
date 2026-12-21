@@ -29,5 +29,5 @@ export default defineConfig({
     }),
   ],
   // The tests are pure logic with no shared state, so they need no isolation between files.
-  test: { include: ['src/**/*.test.ts'], pool: 'threads', isolate: false },
+  test: { include: ['{src,scripts}/**/*.test.ts'], pool: 'threads', isolate: false },
 })

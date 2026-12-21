@@ -55,7 +55,7 @@ The streak is a wall of azulejos (`components/Tile.tsx`): the motif sits in the 
 
 ## Commit messages
 
-Always use Conventional Commits:
+Always use Conventional Commits. A git hook (`.githooks/commit-msg`, rules in `scripts/commit-message.ts`) rejects a message that breaks the format and lists every reason: fix those and commit again, never use `--no-verify`. It cannot judge tone, length or accuracy, so those are up to you. `pnpm install` switches the hook on. When a rule changes, change it both here and in the script.
 
 ```
 <type>(<scope>): <description>
@@ -66,7 +66,7 @@ Always use Conventional Commits:
 ```
 
 - type: `feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert`
-- scope: always include one, naming the part of the app or project that changed, such as `course`, `lesson`, `review`, `streak`, `words`, `settings`, `speech`, `design`, `pwa`, `deploy` or `agents`
+- scope: always include one, naming the part of the app or project that changed
 - description: imperative, lowercase, no period, 72 characters or fewer
 - body: optional "- " bullets on what and why
 - breaking change: "!" after the scope, plus a `BREAKING CHANGE: <details>` footer
