@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { logIn, logOut, sendCode, sync, useSync, type SyncProblem } from '../lib/sync.ts'
+import { logIn, logOut, sync, useSync, type LoginProblem, type SyncProblem } from '../lib/sync.ts'
 
 const PROBLEMS: Record<SyncProblem, string> = {
   offline: 'Ingen forbindelse. Alt er gemt på telefonen og bliver synkroniseret senere.',
@@ -44,48 +44,34 @@ function Status({ text, busy }: { text: string; busy: boolean }) {
   )
 }
 
+const LOGIN_PROBLEMS: Record<LoginProblem, string> = {
+  refused: 'E-mail eller adgangskode er forkert.',
+  failed: 'Login lykkedes ikke. Tjek forbindelsen, og prøv igen.',
+}
+
 function Login() {
-  const [email, setEmail] = useState('')
-  const [code, setCode] = useState('')
-  const [isSent, setSent] = useState(false)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
 
-  const submit = async (e: FormEvent) => {
+  const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
+    // Read from the form itself: a password manager may fill in the fields without telling React.
+    const form = new FormData(e.currentTarget)
     setBusy(true)
     setMessage('')
-    if (!isSent) {
-      if (await sendCode(email.trim())) setSent(true)
-      else setMessage('Koden kunne ikke sendes. Tjek adressen og forbindelsen, og vent et minut, før du prøver igen.')
-    } else if (!(await logIn(email.trim(), code.trim()))) setMessage('Koden passer ikke, eller den er udløbet.')
+    const problem = await logIn(String(form.get('email')).trim(), String(form.get('password')))
+    if (problem) setMessage(LOGIN_PROBLEMS[problem])
     setBusy(false)
   }
 
   return (
     <form className="login" onSubmit={submit}>
-      <p className="sub">Log ind for at gemme dine fremskridt uden for telefonen. Du får en kode på e-mail.</p>
-      {isSent ? (
-        <input key="code" className="field" value={code} onChange={(e) => setCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" pattern="\s*[0-9]{6,10}\s*" required autoFocus placeholder="Kode fra e-mailen" aria-label="Kode fra e-mailen" />
-      ) : (
-        <input key="email" className="field" value={email} onChange={(e) => setEmail(e.target.value)} type="email" autoComplete="email" required placeholder="Din e-mail" aria-label="Din e-mail" />
-      )}
+      <p className="sub">Log ind for at gemme dine fremskridt uden for telefonen.</p>
+      <input className="field" name="email" type="email" autoComplete="username" required placeholder="E-mail" aria-label="E-mail" />
+      <input className="field" name="password" type="password" autoComplete="current-password" required placeholder="Adgangskode" aria-label="Adgangskode" />
       <button type="submit" className="primary" disabled={busy}>
-        {isSent ? 'Log ind' : 'Send kode'}
+        {busy ? 'Logger ind …' : 'Log ind'}
       </button>
-      {isSent && (
-        <button
-          type="button"
-          className="quiet"
-          onClick={() => {
-            setSent(false)
-            setCode('')
-            setMessage('')
-          }}
-        >
-          Brug en anden adresse
-        </button>
-      )}
       <p role="status" className="message">{message}</p>
     </form>
   )

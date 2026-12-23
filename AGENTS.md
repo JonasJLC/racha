@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) and other coding agents when working with code in this repository. `CLAUDE.md` is a symlink to it: edit `AGENTS.md`.
 
-racha ("streak") is a personal Spanish course for one learner: a complete beginner, taught from Danish, in the Spanish of Spain (vosotros, zumo, es-ES voice). One session a day takes at most three minutes. It is a static web app installed on an iPhone through Safari's Add to Home Screen. Progress lives in the phone's localStorage and, after a login with an e-mail code, is synced to Supabase. Everything the learner reads is in Danish; code, comments and docs are in English.
+racha ("streak") is a personal Spanish course for one learner: a complete beginner, taught from Danish, in the Spanish of Spain (vosotros, zumo, es-ES voice). One session a day takes at most three minutes. It is a static web app installed on an iPhone through Safari's Add to Home Screen. Progress lives in the phone's localStorage and, after a login with e-mail and password, is synced to Supabase. Everything the learner reads is in Danish; code, comments and docs are in English.
 
 ## Commands
 
@@ -43,7 +43,8 @@ A new exercise kind touches the `Exercise` union, `gradeExercise`, `isGraded` an
 - The Supabase project is shared with another app. Racha has its own `racha` schema and changes nothing outside it. Being logged in is not enough: `racha.members` lists who has access.
 - `.env` is committed on purpose. The address and the publishable key are public by design; access is decided by row-level security. Never add a secret key.
 - `supabase/tests/access.sql` checks who can reach what. Run it on a local database after changing a policy or a grant.
-- The `racha` schema must be listed under Exposed schemas in the project's API settings, and the magic link e-mail template must contain `{{ .Token }}`.
+- The `racha` schema must be listed under Exposed schemas in the project's API settings, or every sync fails.
+- Login uses a password because a link in an e-mail opens in Safari, not in the Home Screen app. The app has no sign-up: accounts are made in the Supabase dashboard.
 
 ## Rules that are easy to break
 
