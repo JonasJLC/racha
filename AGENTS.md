@@ -61,6 +61,8 @@ A new exercise kind touches the `Exercise` union, `gradeExercise`, `isGraded` an
 - The service worker needs HTTPS, so offline use cannot be tried on the phone over the local network.
 - Safari and the installed app have separate storage: progress made in the browser follows into the Home Screen app only through login and sync.
 - The keyboard covers the page rather than resizing it. `useVisibleHeight` keeps the Check button above it.
+- An iPhone on silent mutes speech from a web page. `speech.ts` asks Safari for the `playback` audio session and plays a moment of silence to get past it, and hands the session back afterwards, because the microphone cannot open during `playback`. A simulated browser cannot show whether it is heard: check on a real iPhone.
+- iPhones only allow the first speech from inside a tap, so `speak` must not wait for anything before it.
 - Inputs stay at 16px or larger, or Safari zooms in on focus.
 
 ## Design

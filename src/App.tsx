@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useRegisterSW } from 'virtual:pwa-register/react'
 import { Course, Settings as SettingsIcon, Words as WordsIcon } from './components/icons.tsx'
+import { SpeechNotice } from './components/SpeechNotice.tsx'
 import { dayOf } from './engine/progress.ts'
 import { dailySession, type SessionPlan } from './engine/session.ts'
 import { getState } from './lib/store.ts'
@@ -41,17 +42,21 @@ export function App() {
 
   if (plan)
     return (
-      <Session
-        plan={plan}
-        onExit={() => {
-          setPlan(null)
-          window.scrollTo(0, 0)
-        }}
-      />
+      <>
+        <Session
+          plan={plan}
+          onExit={() => {
+            setPlan(null)
+            window.scrollTo(0, 0)
+          }}
+        />
+        <SpeechNotice />
+      </>
     )
 
   return (
     <>
+      <SpeechNotice />
       {tab === 'home' && <Home onStart={start} update={needRefresh ? () => void updateServiceWorker() : undefined} />}
       {tab === 'words' && <Words />}
       {tab === 'settings' && <Settings onSpeechTest={() => open('speech-test')} />}

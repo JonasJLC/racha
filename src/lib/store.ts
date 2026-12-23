@@ -5,8 +5,8 @@ const PROGRESS = 'racha.progress'
 const SETTINGS = 'racha.settings'
 const REPORTS = 'racha.reports'
 
-export type Settings = { listening: boolean; sayAnswers: boolean; slow: boolean; lastBackup?: Day }
-const defaults: Settings = { listening: true, sayAnswers: true, slow: false }
+export type Settings = { listening: boolean; sayAnswers: boolean; slow: boolean; /** Speak even when the iPhone is on silent. */ throughSilent: boolean; lastBackup?: Day }
+const defaults: Settings = { listening: true, sayAnswers: true, slow: false, throughSilent: true }
 
 /** A "report error" waiting to be sent. The id is made here, so sending it twice cannot save it twice. */
 export type Report = { id: string; created_at: string; item: string; exercise: unknown; answer: string | null; comment: string }
