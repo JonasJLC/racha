@@ -118,25 +118,20 @@ export function startSync() {
   })
 }
 
-/** Sends a login code. Unknown addresses are refused, so nobody else can create an account through the app. */
-export async function sendCode(email: string): Promise<boolean> {
-  try {
-    const { error } = await (await client()).auth.signInWithOtp({ email, options: { shouldCreateUser: false } })
-    return !error
-  } catch {
-    return false
-  }
-}
+export type LoginProblem = 'refused' | 'failed'
 
-export async function logIn(email: string, code: string): Promise<boolean> {
+/**
+ * A password rather than an e-mail link: a link opens in Safari, which does not share its login with the Home Screen app.
+ * There is no sign-up here. The account is made in Supabase.
+ */
+export async function logIn(email: string, password: string): Promise<LoginProblem | undefined> {
   try {
-    const { error } = await (await client()).auth.verifyOtp({ email, token: code, type: 'email' })
-    if (error) return false
+    const { error } = await (await client()).auth.signInWithPassword({ email, password })
+    if (error) return error.code === 'invalid_credentials' ? 'refused' : 'failed'
   } catch {
-    return false
+    return 'failed'
   }
   void sync()
-  return true
 }
 
 /** Leaves the progress on the phone. Only this device is logged out. */
