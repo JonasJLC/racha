@@ -25,8 +25,9 @@ The app reads the address and the publishable key of a Supabase project from `.e
 
 1. Run `supabase/migrations` on the project.
 2. Add `racha` under Exposed schemas in the project's API settings.
-3. Create a user with e-mail and password under Authentication, Users, and tick Auto Confirm User.
-4. Give the user access in the SQL editor: `insert into racha.members select id from auth.users where email = '...';`
+3. Turn on Email under Authentication, Sign In / Providers, and keep Confirm email on.
+4. Create a user with e-mail and password under Authentication, Users, and tick Auto Confirm User.
+5. Give the user access in the SQL editor: `insert into racha.members select id from auth.users where email = '...';`
 
 ## Publish changes
 
