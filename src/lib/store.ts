@@ -4,6 +4,7 @@ import { emptyProgress, parseProgress, type Day, type Progress } from '../engine
 const PROGRESS = 'racha.progress'
 const SETTINGS = 'racha.settings'
 const REPORTS = 'racha.reports'
+const SPEECH_LOG = 'racha.speechlog'
 
 export type Settings = { listening: boolean; sayAnswers: boolean; slow: boolean; /** Speak even when the iPhone is on silent. */ throughSilent: boolean; lastBackup?: Day }
 const defaults: Settings = { listening: true, sayAnswers: true, slow: false, throughSilent: true }
@@ -55,6 +56,12 @@ export const setProgress = (progress: Progress) => set({ progress })
 export const setSettings = (change: Partial<Settings>) => set({ settings: { ...state.settings, ...change } })
 export const addReport = (report: Omit<Report, 'id' | 'created_at'>) =>
   set({ reports: [...state.reports, { ...report, id: crypto.randomUUID(), created_at: new Date().toISOString() }] })
+export const loadSpeechLog = () => {
+  const log = read(SPEECH_LOG)
+  return Array.isArray(log) ? log.filter((l): l is string => typeof l === 'string') : []
+}
+/** Only the latest lines, so that repeated tests do not fill the storage. */
+export const saveSpeechLog = (log: string[]) => localStorage.setItem(SPEECH_LOG, JSON.stringify(log.slice(-100)))
 export const removeReport = (id: string) => set({ reports: state.reports.filter((r) => r.id !== id) })
 
 export function useStore() {

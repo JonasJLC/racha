@@ -60,7 +60,7 @@ export function App() {
       {tab === 'home' && <Home onStart={start} update={needRefresh ? () => void updateServiceWorker() : undefined} />}
       {tab === 'words' && <Words />}
       {tab === 'settings' && <Settings onSpeechTest={() => open('speech-test')} />}
-      {tab === 'speech-test' && <SpeechTest />}
+      {tab === 'speech-test' && <SpeechTest onClose={() => open('settings')} />}
       <nav aria-label="Hovedmenu">
         {TABS.map(([id, label, Icon]) => (
           <button
