@@ -10,7 +10,7 @@ type Props<K extends Exercise['kind']> = { ex: Of<K>; locked: boolean; onAnswer:
 
 export function Say({ text, big }: { text: string; big?: boolean }) {
   return (
-    <button type="button" className={big ? 'say big' : 'say'} onClick={() => speak(text)} aria-label={big ? 'Afspil igen' : `Lyt: ${text}`}>
+    <button type="button" className={big ? 'say big' : 'say'} onClick={() => speak(text, { isTapped: true })} aria-label={big ? 'Afspil igen' : `Lyt: ${text}`}>
       <Speaker size={big ? 34 : 22} />
     </button>
   )
@@ -25,7 +25,7 @@ function Prompt({ from, text, slowable }: { from: 'es' | 'da' | 'audio'; text: s
       <div className="prompt audio">
         <Say text={text} big />
         {slowable && (
-          <button type="button" className="quiet" onClick={() => speak(text, true)}>
+          <button type="button" className="quiet" onClick={() => speak(text, { slow: true, isTapped: true })}>
             Langsommere
           </button>
         )}

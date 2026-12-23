@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { isStandalone } from '../lib/platform.ts'
-import { speak } from '../lib/speech.ts'
+import { speak, stopSpeaking } from '../lib/speech.ts'
 
 /** The parts of the Web Speech API used here. TypeScript does not ship types for it, and Safari still prefixes it. */
 type Recognition = {
@@ -19,6 +19,16 @@ type Recognition = {
 }
 type WithRecognition = { SpeechRecognition?: new () => Recognition; webkitSpeechRecognition?: new () => Recognition }
 
+/** Known fault in iOS: recognition can go deaf without an error, so silence must be reported here. */
+const SILENT_AFTER = 8000
+const ERRORS: Record<string, string> = {
+  'not-allowed': 'Appen har ikke lov til at bruge mikrofonen.',
+  'service-not-allowed': 'iPhonen tillader ikke talegenkendelse i denne app.',
+  'no-speech': 'Der blev ikke hørt nogen tale.',
+  'audio-capture': 'Mikrofonen kunne ikke åbnes.',
+  network: 'Der er ingen forbindelse til talegenkendelsen.',
+}
+
 const PHRASE = 'Quiero un café con leche, por favor'
 
 /** Tries Spanish speech recognition on the phone. The outcome decides how speaking is checked in version 2. */
@@ -30,16 +40,24 @@ export function SpeechTest() {
     navigator.userAgent,
   ])
   const [isOn, setOn] = useState(false)
+  const [status, setStatus] = useState(Engine ? '' : 'Talegenkendelse findes ikke her.')
   const [copied, setCopied] = useState(false)
-  const active = useRef<Recognition>(undefined)
-  useEffect(() => () => active.current?.abort(), [])
+  const stop = useRef<() => void>(undefined)
+  useEffect(() => () => stop.current?.(), [])
 
   const listen = () => {
     if (!Engine) return
+    // While the page is set to play sound, the microphone cannot be opened.
+    stopSpeaking()
+    let isAnswered = false
+    const answer = (text: string) => {
+      isAnswered = true
+      setStatus(text)
+    }
+    setStatus('')
     const began = performance.now()
     const add = (line: string) => setLog((l) => [...l, `${((performance.now() - began) / 1000).toFixed(1)} s  ${line}`])
     const r = new Engine()
-    active.current = r
     r.lang = 'es-ES'
     r.interimResults = true
     r.maxAlternatives = 3
@@ -49,11 +67,29 @@ export function SpeechTest() {
     r.onresult = (e) => {
       const last = e.results[e.results.length - 1]
       const heard = Array.from(last, (a) => `“${a.transcript}” (${a.confidence.toFixed(2)})`).join(', ')
+      answer(`Hørte: “${last[0].transcript}”`)
       add(`${last.isFinal ? 'resultat' : 'undervejs'}: ${heard}`)
     }
     r.onnomatch = () => add('intet genkendt')
-    r.onerror = (e) => add(`fejl: ${e.error} ${e.message ?? ''}`)
+    r.onerror = (e) => {
+      answer(ERRORS[e.error] ?? `Fejl: ${e.error}`)
+      add(`fejl: ${e.error} ${e.message ?? ''}`)
+    }
+    const deaf = setTimeout(() => {
+      if (isAnswered) return
+      add('intet svar fra telefonen')
+      setStatus('Telefonen svarer ikke. Tryk på Stop, og prøv igen.')
+    }, SILENT_AFTER)
+    // Not left to `onend`: a deaf recognition may never confirm that it has ended.
+    stop.current = () => {
+      clearTimeout(deaf)
+      r.onend = null
+      r.abort()
+      setOn(false)
+    }
     r.onend = () => {
+      clearTimeout(deaf)
+      if (!isAnswered) setStatus('Mikrofonen stoppede uden et resultat.')
       add('slut')
       setOn(false)
     }
@@ -62,6 +98,8 @@ export function SpeechTest() {
       r.start()
       setOn(true)
     } catch (e) {
+      clearTimeout(deaf)
+      answer('Mikrofonen kunne ikke startes.')
       add(`kunne ikke starte: ${String(e)}`)
     }
   }
@@ -74,12 +112,13 @@ export function SpeechTest() {
       <button type="button" className="primary" disabled={!Engine || isOn} onClick={listen}>
         {isOn ? 'Lytter …' : 'Lyt til mig'}
       </button>
+      <p role="status" className="lead">{status}</p>
       {isOn && (
-        <button type="button" className="secondary" onClick={() => active.current?.abort()}>
+        <button type="button" className="secondary" onClick={() => stop.current?.()}>
           Stop
         </button>
       )}
-      <button type="button" className="secondary" disabled={isOn} onClick={() => speak(PHRASE)}>
+      <button type="button" className="secondary" disabled={isOn} onClick={() => speak(PHRASE, { isTapped: true })}>
         Hør sætningen
       </button>
       <button

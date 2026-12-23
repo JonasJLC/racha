@@ -3,7 +3,7 @@ import { Account } from '../components/Account.tsx'
 import { asReplacement, dayOf, emptyProgress, parseProgress, type Progress } from '../engine/progress.ts'
 import { saveFile } from '../lib/platform.ts'
 import { plural } from '../lib/plural.ts'
-import { speak, useVoiceName } from '../lib/speech.ts'
+import { canPlayThroughSilentMode, speak, useVoiceName } from '../lib/speech.ts'
 import { setProgress, setSettings, useStore } from '../lib/store.ts'
 import { isSyncAvailable, sync } from '../lib/sync.ts'
 
@@ -75,7 +75,10 @@ export function Settings({ onSpeechTest }: { onSpeechTest: () => void }) {
         <Switch label="Lytteøvelser" hint="Slå fra, når du ikke kan have lyd på" on={settings.listening} onChange={(listening) => setSettings({ listening })} />
         <Switch label="Sig svaret" hint="Hør det spanske efter hver øvelse" on={settings.sayAnswers} onChange={(sayAnswers) => setSettings({ sayAnswers })} />
         <Switch label="Tal langsomt" hint="Gælder alt, hvad appen siger" on={settings.slow} onChange={(slow) => setSettings({ slow })} />
-        <button type="button" className="row" onClick={() => speak('Hola, ¿cómo te llamas?')}>
+        {canPlayThroughSilentMode && (
+          <Switch label="Lyd på lydløs" hint="Hør det spanske, selv om telefonen er på lydløs. Musik fra andre apps kan stoppe." on={settings.throughSilent} onChange={(throughSilent) => setSettings({ throughSilent })} />
+        )}
+        <button type="button" className="row" onClick={() => speak('Hola, ¿cómo te llamas?', { isTapped: true })}>
           <span>
             Prøv stemmen
             <span className="sub">{voice ? `Bruger ${voice}` : 'Ingen spansk stemme fundet på denne enhed'}</span>
