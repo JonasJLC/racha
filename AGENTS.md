@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) and other coding agents when working with code in this repository. `CLAUDE.md` is a symlink to it: edit `AGENTS.md`.
 
-racha ("streak") is a personal Spanish course for one learner: a complete beginner, taught from English, in the Spanish of Spain (vosotros, zumo, es-ES voice). It is a static web app installed on an iPhone through Safari's Add to Home Screen. There is no backend and no account; progress lives in the phone's localStorage.
+racha ("streak") is a personal Spanish course for one learner: a complete beginner, taught from Danish, in the Spanish of Spain (vosotros, zumo, es-ES voice). One session a day takes at most three minutes. It is a static web app installed on an iPhone through Safari's Add to Home Screen. Progress lives in the phone's localStorage and, after a login with an e-mail code, is synced to Supabase. Everything the learner reads is in Danish; code, comments and docs are in English.
 
 ## Commands
 
@@ -23,21 +23,34 @@ Every push to `main` runs lint, tests and build, then publishes to https://jonas
 
 Data flows one way: `content` → `engine` → `screens`.
 
-- **`src/content/course.ts`** is the whole course: units → lessons → words and sentences.
+- **`src/content/course.ts`** is the whole course: units → lessons → words and sentences. Lessons are not shown in the app; they set the order in which words are introduced.
 - **`src/engine/`** is pure logic with no DOM or React, and holds all the tests. Anything date- or chance-based takes `today` or `rng` as an argument.
-  - `session.ts` turns a lesson or a set of due items into a list of `Exercise` values (a union on `kind`) and grades them.
+  - `session.ts` plans the day (`dailySession`: review, new words, listening, speaking), decides what comes next as the clock runs (`nextStep`) and grades answers. An `Exercise` is a union on `kind`.
   - `grade.ts` decides what counts as right: missing accents and one-letter typos pass with a note, but never a slip in a word's ending, because endings carry gender and person. Subject pronouns may be left out or added.
-  - `progress.ts` holds the streak, the spaced repetition (boxes with growing intervals) and the validation of stored data and backups.
-- **`src/lib/store.ts`** is the only place that touches localStorage. `src/lib/speech.ts` wraps the browser's speech synthesis.
-- **`src/screens/Session.tsx`** plays any list of exercises. A missed exercise is added to the end of the queue; only the first try counts for review. Nothing is saved until the session is finished.
+  - `explain.ts` puts one short Danish sentence on what was wrong.
+  - `progress.ts` holds the streak and its freezes, the FSRS scheduling (`ts-fsrs`, whole days), merging of two copies, and the validation of stored data and backups.
+- **`src/lib/store.ts`** is the only place that touches localStorage, apart from the login, which the Supabase client stores itself. `src/lib/sync.ts` is the only place that talks to Supabase. `src/lib/speech.ts` wraps the browser's speech synthesis.
+- **`src/screens/Session.tsx`** plays a session. A missed exercise is not repeated; it returns the next day. Nothing is saved until the session is finished.
+- **`src/screens/SpeechTest.tsx`** is a hidden trial of speech recognition: tap the version at the bottom of Settings five times.
 
-A new exercise kind touches the `Exercise` union, `gradeExercise` and `solutionOf` in `session.ts`, the view in `components/Exercise.tsx`, and `check()` in `session.test.ts`.
+A new exercise kind touches the `Exercise` union, `gradeExercise`, `isGraded` and `solutionOf` in `session.ts`, the view in `components/Exercise.tsx`, and `check()` in `session.test.ts`.
+
+## Login and sync
+
+- The phone saves first and syncs after, so sync may fail at any point without losing a session. `sync()` can be called at any time.
+- Both sides are combined with `mergeProgress`. Its result must not depend on the order, and syncing twice must change nothing.
+- Erasing or restoring goes through `asReplacement`. Without its `reset` mark, the next sync would bring the old data back.
+- The Supabase project is shared with another app. Racha has its own `racha` schema and changes nothing outside it. Being logged in is not enough: `racha.members` lists who has access.
+- `.env` is committed on purpose. The address and the publishable key are public by design; access is decided by row-level security. Never add a secret key.
+- `supabase/tests/access.sql` checks who can reach what. Run it on a local database after changing a policy or a grant.
+- The `racha` schema must be listed under Exposed schemas in the project's API settings, and the magic link e-mail template must contain `{{ .Token }}`.
 
 ## Rules that are easy to break
 
-- **Content ids are permanent.** A word's or sentence's `es` text and a lesson's `id` are the keys of saved progress. Changing one loses its history; changing `en`, `note` or alternatives is safe.
-- **Sentences may only use words taught by then**, and every `es` and `en` must be unique. `course.test.ts` enforces both. Names go in `NAMES`; plurals are allowed from unit 5.
-- **Changing the shape of `Progress`** needs a new `version` and a migration in `parseProgress`, which otherwise rejects existing data and old backups.
+- **Content ids are permanent.** A word's or sentence's `es` text and a lesson's `id` are the keys of saved progress. Changing one loses its history; changing `da`, `note` or alternatives is safe.
+- **Sentences may only use words taught by then**, and every `es` and `da` must be unique, or a typed answer could have two right solutions. `course.test.ts` enforces both. Names go in `NAMES`; plurals are allowed from unit 5.
+- **Changing the shape of `Progress`** needs a new `version` and a migration in `parseProgress`, which otherwise rejects existing data and old backups. `fromVersion1` shows how.
+- **Freezes are not stored.** `streakOf` replays the history of days, so changing its rules changes past streaks too.
 - **Days are local calendar days** (`Day`, "2026-12-21"), never UTC timestamps. In components use `useToday()`, since the app can stay open past midnight.
 - **Service worker updates are prompted** (`registerType: 'prompt'`), so that a reload never interrupts a lesson.
 - **`base` is relative** in `vite.config.ts`, so the build works in a subfolder. Keep asset links relative.
@@ -45,13 +58,13 @@ A new exercise kind touches the `Exercise` union, `gradeExercise` and `solutionO
 ## iPhone specifics
 
 - The service worker needs HTTPS, so offline use cannot be tried on the phone over the local network.
-- Safari and the installed app have separate storage: progress made in the browser does not follow into the Home Screen app.
+- Safari and the installed app have separate storage: progress made in the browser follows into the Home Screen app only through login and sync.
 - The keyboard covers the page rather than resizing it. `useVisibleHeight` keeps the Check button above it.
 - Inputs stay at 16px or larger, or Safari zooms in on focus.
 
 ## Design
 
-The streak is a wall of azulejos (`components/Tile.tsx`): the motif sits in the tile's corners, so rosettes only close where practised days touch. Colours are tokens at the top of `src/styles.css`, with dark values beside them; cobalt is the only accent, and yellow appears only in tiles.
+The streak is a wall of azulejos (`components/Tile.tsx`): the motif sits in the tile's corners, so rosettes only close where practised days touch. A frozen day has the same motif in outline. Colours are tokens at the top of `src/styles.css`, with dark values beside them; cobalt is the only accent, and yellow appears only in tiles.
 
 ## Commit messages
 
