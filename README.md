@@ -1,8 +1,8 @@
 # racha
 
-A few minutes of Spanish a day. A personal web app for learning the Spanish of Spain from zero, made to be installed on an iPhone.
+Three minutes of Spanish a day. A personal web app for learning the Spanish of Spain from zero, in Danish, made to be installed on an iPhone.
 
-24 lessons in 8 units, spaced review, listening exercises, and a wall that gains a tile for every day of practice. It works offline and keeps all progress on the phone.
+One button starts the day's session: typed reviews, up to three new words, a sentence to listen to and one to say aloud. Reviews are scheduled with FSRS. Every day of practice adds a tile to the wall, and every seventh earns a freeze that saves the streak on a missed day. It works offline and syncs when you are logged in.
 
 ## Run it
 
@@ -15,9 +15,18 @@ pnpm dev
 
 1. Open https://jonasjlc.github.io/racha/ in Safari.
 2. Tap Share, then Add to Home Screen.
-3. Start learning from the Home Screen icon. Progress made in Safari itself does not follow.
+3. Start learning from the Home Screen icon. Progress made in Safari itself does not follow by itself.
 
-Progress is only on the phone, so use Settings, Save a backup now and then.
+4. Log in under Indstillinger to keep progress outside the phone. Without a login it is only on the phone, so save a backup now and then.
+
+## Set up login and sync
+
+The app reads the address and the publishable key of a Supabase project from `.env`. Leave them empty to run without login.
+
+1. Run `supabase/migrations` on the project.
+2. Add `racha` under Exposed schemas in the project's API settings.
+3. Add the login code, `{{ .Token }}`, to the magic link e-mail template.
+4. Create the user, then give it access: `insert into racha.members select id from auth.users where email = '...';`
 
 ## Publish changes
 
