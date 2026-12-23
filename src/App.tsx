@@ -1,45 +1,42 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useRegisterSW } from 'virtual:pwa-register/react'
 import { Course, Settings as SettingsIcon, Words as WordsIcon } from './components/icons.tsx'
-import { lessons } from './content/course.ts'
-import { dayOf, dueItems, weakestItems } from './engine/progress.ts'
-import { lessonSession, reviewSession } from './engine/session.ts'
+import { dayOf } from './engine/progress.ts'
+import { dailySession, type SessionPlan } from './engine/session.ts'
 import { getState } from './lib/store.ts'
+import { startSync } from './lib/sync.ts'
 import { Home } from './screens/Home.tsx'
-import { Session, type SessionPlan } from './screens/Session.tsx'
+import { Session } from './screens/Session.tsx'
 import { Settings } from './screens/Settings.tsx'
+import { SpeechTest } from './screens/SpeechTest.tsx'
 import { Words } from './screens/Words.tsx'
 
-const REVIEW_SIZE = 15
 const TABS = [
-  ['home', 'Learn', Course],
-  ['words', 'Words', WordsIcon],
-  ['settings', 'Settings', SettingsIcon],
+  ['home', 'I dag', Course],
+  ['words', 'Ord', WordsIcon],
+  ['settings', 'Indstillinger', SettingsIcon],
 ] as const
 
 export function App() {
-  const [tab, setTab] = useState<(typeof TABS)[number][0]>('home')
+  const [tab, setTab] = useState<(typeof TABS)[number][0] | 'speech-test'>('home')
   const [plan, setPlan] = useState<SessionPlan | null>(null)
   const {
     needRefresh: [needRefresh],
     updateServiceWorker,
   } = useRegisterSW()
 
-  const start = (next: SessionPlan) => {
-    if (!next.exercises.length) return
+  useEffect(startSync, [])
+
+  const open = (next: typeof tab) => {
+    setTab(next)
+    window.scrollTo(0, 0)
+  }
+
+  const start = () => {
+    const { progress, settings } = getState()
     // Asks the browser not to clear progress when storage runs low.
     void navigator.storage?.persist?.()
-    setPlan(next)
-  }
-  const startLesson = (id: string) => {
-    const lesson = lessons.find((l) => l.id === id)!
-    start({ lessonId: id, exercises: lessonSession(lesson, getState().settings) })
-  }
-  const startReview = () => {
-    const { progress, settings } = getState()
-    const due = dueItems(progress, dayOf(new Date()))
-    const items = (due.length ? due : weakestItems(progress)).slice(0, REVIEW_SIZE)
-    start({ exercises: reviewSession(items, settings) })
+    setPlan(dailySession(progress, dayOf(new Date()), settings))
   }
 
   if (plan)
@@ -55,19 +52,17 @@ export function App() {
 
   return (
     <>
-      {tab === 'home' && <Home onLesson={startLesson} onReview={startReview} update={needRefresh ? () => void updateServiceWorker() : undefined} />}
-      {tab === 'words' && <Words onReview={startReview} />}
-      {tab === 'settings' && <Settings />}
-      <nav aria-label="Main">
+      {tab === 'home' && <Home onStart={start} update={needRefresh ? () => void updateServiceWorker() : undefined} />}
+      {tab === 'words' && <Words />}
+      {tab === 'settings' && <Settings onSpeechTest={() => open('speech-test')} />}
+      {tab === 'speech-test' && <SpeechTest />}
+      <nav aria-label="Hovedmenu">
         {TABS.map(([id, label, Icon]) => (
           <button
             key={id}
             type="button"
             aria-current={tab === id ? 'page' : undefined}
-            onClick={() => {
-              setTab(id)
-              window.scrollTo(0, 0)
-            }}
+            onClick={() => open(id)}
           >
             <Icon />
             {label}

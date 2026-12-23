@@ -10,6 +10,7 @@ const icon = (path: ReactNode) =>
   }
 
 export const Close = icon(<path d="M6 6l12 12M18 6L6 18" />)
+export const Flag = icon(<path d="M6 21V4M6 4.5h11l-2.5 4 2.5 4H6" />)
 export const Speaker = icon(<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4zM15.5 9a4.2 4.2 0 010 6M18 6.5a7.8 7.8 0 010 11" />)
 export const Course = icon(<path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" />)
 export const Words = icon(<path d="M5 4.5h11.5a2.5 2.5 0 012.5 2.5V19.5H7.5A2.5 2.5 0 015 17zM5 17a2.5 2.5 0 012.5-2.5H19M9 8.5h6" />)

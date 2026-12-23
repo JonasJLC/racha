@@ -1,7 +1,9 @@
-import { course, lessons, sentencesById, wordsById } from '../content/course.ts'
-import type { Lesson, Sentence, Unit, Word } from '../content/types.ts'
+import { course, lessons, sentences, sentencesById, words, wordsById } from '../content/course.ts'
+import type { Sentence, Unit, Word } from '../content/types.ts'
+import { explainText, meaningOf } from './explain.ts'
 import { gradeText, withPronounVariants, type Grade } from './grade.ts'
-import { fold, isName, tileLabels, tokens } from './text.ts'
+import { dueItems, newWords, sentenceKey, weakestItems, wordKey, type Day, type Progress, type Rating } from './progress.ts'
+import { fold, isName, singulars, tileLabels, tokens } from './text.ts'
 
 export type Rng = () => number
 
@@ -9,18 +11,29 @@ type Base = { /** Review items this exercise tests, as "w:<es>" or "s:<es>". */ 
 export type Exercise = Base &
   (
     | { kind: 'tip'; unit: Unit }
-    | { kind: 'learn'; word: Word }
-    | { kind: 'choose'; prompt: string; from: 'es' | 'en' | 'audio'; options: string[]; answer: string; es: string }
-    | { kind: 'match'; pairs: Word[]; left: string[]; right: string[] }
-    | { kind: 'build'; prompt: string; from: 'es' | 'en' | 'audio'; tiles: string[]; answers: string[]; solution: string; es: string }
-    | { kind: 'gap'; before: string; after: string; en: string; options: string[]; answer: string; es: string }
+    | { kind: 'learn'; word: Word; example?: Sentence }
+    | { kind: 'choose'; from: 'es' | 'audio'; options: string[]; answer: string; es: string }
+    | { kind: 'build'; prompt: string; from: 'da' | 'audio'; tiles: string[]; answers: string[]; solution: string; es: string }
     | { kind: 'type'; prompt: string; answers: string[]; solution: string; es: string }
+    | { kind: 'speak'; es: string; da: string }
   )
 
-export type SessionOptions = { listening: boolean; rng?: Rng }
+export type Phase = 'review' | 'new' | 'listen' | 'speak'
+export type Step = { phase: Phase; ex: Exercise }
+export type SessionPlan = {
+  steps: Step[]
+  /** Seconds into the session after which no further step of a phase is started. */
+  ends: Record<Phase, number>
+}
 
-export const wordKey = (w: Word) => `w:${w.es}`
-export const sentenceKey = (s: Sentence) => `s:${s.es}`
+/** After this many seconds the exercise on screen is the last one. */
+export const SESSION_SECONDS = 180
+const SECONDS = { review: 90, new: 45, listen: 20 }
+/** A typed answer takes about ten seconds, reading the verdict included. */
+const REVIEW_SECONDS = 10
+/** Kept free for testing each new word that has been shown. */
+const TEST_SECONDS = 5
+const REVIEWS = SECONDS.review / REVIEW_SECONDS
 
 function shuffle<T>(list: readonly T[], rng: Rng): T[] {
   const out = [...list]
@@ -34,195 +47,147 @@ function shuffle<T>(list: readonly T[], rng: Rng): T[] {
 const sample = <T>(list: readonly T[], n: number, rng: Rng) => shuffle(list, rng).slice(0, n)
 const unique = <T>(list: T[]) => [...new Set(list)]
 
-/** Words that are easy to mix up, so they make better wrong answers than random ones. */
-const RIVALS = [
-  ['un', 'una', 'el', 'la'],
-  ['soy', 'eres', 'es', 'son', 'somos', 'sois', 'está'],
-  ['tengo', 'tienes', 'tiene', 'tenemos', 'tenéis'],
-  ['quiero', 'quieres', 'queremos', 'queréis'],
-  ['voy', 'vas', 'vamos'],
-  ['hablo', 'hablas'],
-  ['alto', 'alta'],
-  ['simpático', 'simpática'],
-  ['pequeño', 'pequeña'],
-  ['mi', 'tu', 'tú'],
-  ['con', 'sin', 'en', 'para', 'a'],
-  ['me', 'te'],
-]
-
-const FILLER = new Set(['the', 'a', 'an', 'of', 'it'])
-
 const spanishAnswers = (s: Sentence) => unique([s.es, ...(s.altEs ?? [])].flatMap(withPronounVariants))
-const englishAnswers = (s: Sentence) => [s.en, ...(s.altEn ?? [])]
+const lessonIndex = (w: Word) => lessons.findIndex((l) => l.words.includes(w))
 
-/** Everything taught up to and including this lesson. */
-function taughtBy(lessonId: string): Word[] {
-  const at = lessons.findIndex((l) => l.id === lessonId)
-  return lessons.slice(0, at + 1).flatMap((l) => l.words)
+const tokensOf = (list: Word[]) => new Set(list.flatMap((w) => tokens(w.es)))
+const unknownIn = (s: Sentence, known: Set<string>) =>
+  tokens(s.es).filter((t) => !isName(t) && !singulars(t).some((x) => known.has(x))).length
+
+const uses = (s: Sentence, word: Word) => {
+  const inSentence = new Set(tokens(s.es).flatMap(singulars))
+  // The article may change (el café, un café), so for nouns only the noun itself has to be there.
+  return tokens(word.es.replace(/^(el|la|los|las) /, '')).every((t) => inSentence.has(t))
 }
 
-function chooseWord(word: Word, from: 'es' | 'en' | 'audio', pool: Word[], rng: Rng): Exercise {
-  const side = from === 'en' ? 'es' : 'en'
-  const wrong = unique(pool.filter((w) => w.en !== word.en && w.es !== word.es).map((w) => w[side]))
+/** The sentence that shows a word with the fewest other unknown words. */
+export function exampleFor(word: Word, known: Set<string>): Sentence | undefined {
+  const fits = sentences.filter((s) => uses(s, word))
+  return fits.sort((a, b) => unknownIn(a, known) - unknownIn(b, known) || a.es.length - b.es.length)[0]
+}
+
+function chooseWord(word: Word, from: 'es' | 'audio', rng: Rng): Exercise {
+  // Wrong answers come from what has been met by then, so they are never strange words.
+  const pool = lessons.slice(0, lessonIndex(word) + 1).flatMap((l) => l.words)
+  const wrong = pool.filter((w) => w !== word).map((w) => w.da)
   return {
     kind: 'choose',
-    prompt: from === 'en' ? word.en : word.es,
     from,
-    options: shuffle([word[side], ...sample(wrong, 3, rng)], rng),
-    answer: word[side],
+    options: shuffle([word.da, ...sample(wrong, 3, rng)], rng),
+    answer: word.da,
     es: word.es,
-    items: [wordKey(word)],
+    items: [wordKey(word.es)],
   }
 }
 
-function typeWord(word: Word): Exercise {
-  return { kind: 'type', prompt: word.en, answers: [word.es], solution: word.es, es: word.es, items: [wordKey(word)] }
+export function typeItem(key: string): Exercise | undefined {
+  const id = key.slice(2)
+  const word = key.startsWith('w:') ? wordsById.get(id) : undefined
+  if (word) return { kind: 'type', prompt: word.da, answers: [word.es], solution: word.es, es: word.es, items: [key] }
+  const s = key.startsWith('s:') ? sentencesById.get(id) : undefined
+  return s && { kind: 'type', prompt: s.da, answers: spanishAnswers(s), solution: s.es, es: s.es, items: [key] }
 }
 
-function matchWords(words: Word[], pool: Word[], rng: Rng): Exercise {
-  const extra = sample(pool.filter((w) => !words.includes(w)), Math.max(0, 4 - words.length), rng)
-  const pairs = [...sample(words, 5, rng), ...extra]
-  return {
-    kind: 'match',
-    pairs,
-    left: shuffle(pairs.map((w) => w.es), rng),
-    right: shuffle(pairs.map((w) => w.en), rng),
-    items: [],
-  }
-}
-
-function buildSentence(s: Sentence, from: 'es' | 'en' | 'audio', pool: Word[], rng: Rng): Exercise {
-  const toEnglish = from === 'es'
-  const solution = toEnglish ? s.en : s.es
-  const right = tileLabels(solution)
+export function listenTo(s: Sentence, pool: Word[], rng: Rng): Exercise {
+  const right = tileLabels(s.es)
   const used = new Set(right.map((t) => t.toLowerCase()))
-  const spare = unique(pool.flatMap((w) => tileLabels((toEnglish ? w.en : w.es).replace(/\(.*?\)/g, '')))).filter(
-    (t) => !used.has(t.toLowerCase()) && !(toEnglish && FILLER.has(t)),
-  )
+  const spare = unique(pool.flatMap((w) => tileLabels(w.es))).filter((t) => !used.has(t.toLowerCase()))
   return {
     kind: 'build',
-    prompt: from === 'en' ? s.en : s.es,
-    from,
-    tiles: shuffle([...right, ...sample(spare, right.length > 5 ? 3 : 4, rng)], rng),
-    answers: toEnglish ? englishAnswers(s) : from === 'audio' ? [s.es] : spanishAnswers(s),
-    solution,
+    prompt: s.es,
+    from: 'audio',
+    tiles: shuffle([...right, ...sample(spare, 3, rng)], rng),
+    answers: [s.es],
+    solution: s.es,
     es: s.es,
-    items: [sentenceKey(s)],
+    items: [sentenceKey(s.es)],
   }
 }
 
-function typeSentence(s: Sentence): Exercise {
-  return { kind: 'type', prompt: s.en, answers: spanishAnswers(s), solution: s.es, es: s.es, items: [sentenceKey(s)] }
-}
+export type SessionOptions = { listening: boolean; rng?: Rng }
 
-function gapSentence(s: Sentence, focus: Word[], pool: Word[], rng: Rng): Exercise {
-  const inSentence = tokens(s.es).filter((t) => !isName(t))
-  const known = unique(pool.flatMap((w) => tokens(w.es)))
-  const accepted = spanishAnswers(s).map((a) => a.split(' '))
-  const rivalsOf = (t: string) => (RIVALS.find((set) => set.includes(t)) ?? []).filter((r) => r !== t && known.includes(r))
-  const fresh = new Set(focus.flatMap((w) => tokens(w.es)))
-  const candidates = shuffle(inSentence, rng).sort(
-    (a, b) => Number(rivalsOf(b).length > 0) - Number(rivalsOf(a).length > 0) || Number(fresh.has(b)) - Number(fresh.has(a)),
-  )
-  const answer = candidates[0]
-  const at = tokens(s.es).indexOf(answer)
-  // A wrong option must stay wrong: skip any word that would turn the sentence into another accepted answer.
-  const makesRight = (t: string) => accepted.some((a) => a.length === tokens(s.es).length && a[at] === t)
-  const near = rivalsOf(answer).filter((t) => !makesRight(t))
-  const others = known.filter((t) => t !== answer && !near.includes(t) && !makesRight(t) && !inSentence.includes(t))
-  const options = shuffle([answer, ...[...sample(near, 3, rng), ...sample(others, 3, rng)].slice(0, 3)], rng)
-  const match = new RegExp(`(?<!\\p{L})${answer}(?!\\p{L})`, 'iu').exec(s.es)!
-  return {
-    kind: 'gap',
-    before: s.es.slice(0, match.index),
-    after: s.es.slice(match.index + answer.length),
-    en: s.en,
-    options,
-    answer,
-    es: s.es,
-    items: [sentenceKey(s)],
+/**
+ * Today's session: review, new words, listening and speaking.
+ * When more reviews are due than fit, they take over the time for new words.
+ */
+export function dailySession(p: Progress, today: Day, { listening, rng = Math.random }: SessionOptions): SessionPlan {
+  const due = dueItems(p, today)
+  const crowded = due.length > REVIEWS
+  const fresh = crowded ? [] : newWords(p, today)
+  const reviewSeconds = SECONDS.review + (crowded ? SECONDS.new : 0)
+  // With nothing due and nothing new, a second round the same day still has something to offer.
+  const keys = due.length || fresh.length ? due : weakestItems(p)
+  const reviews = keys.slice(0, Math.floor(reviewSeconds / REVIEW_SECONDS)).flatMap((key) => typeItem(key) ?? [])
+
+  const steps: Step[] = shuffle(reviews, rng).map((ex) => ({ phase: 'review', ex }))
+  const add = (phase: Phase, ...list: Exercise[]) => steps.push(...list.map((ex) => ({ phase, ex })))
+
+  const met = words.filter((w) => p.items[wordKey(w.es)])
+  const pool = [...met, ...fresh]
+  const known = tokensOf(pool)
+  for (const word of fresh) {
+    const unit = course.find((u) => u.lessons[0].words[0] === word)
+    if (unit) add('new', { kind: 'tip', unit, items: [] })
+    add('new', { kind: 'learn', word, example: exampleFor(word, known), items: [] })
   }
-}
+  add('new', ...shuffle(fresh, rng).map((w, i) => chooseWord(w, listening && i % 2 === 1 ? 'audio' : 'es', rng)))
 
-export function lessonSession(lesson: Lesson, { listening, rng = Math.random }: SessionOptions): Exercise[] {
-  const pool = taughtBy(lesson.id)
-  const unit = course.find((u) => u.lessons[0].id === lesson.id)
-  const out: Exercise[] = unit ? [{ kind: 'tip', unit, items: [] }] : []
-
-  for (let i = 0; i < lesson.words.length; i += 2) {
-    const pair = lesson.words.slice(i, i + 2)
-    out.push(...pair.map((word): Exercise => ({ kind: 'learn', word, items: [] })))
-    out.push(...shuffle(pair, rng).map((w, n) => chooseWord(w, n === 1 && listening ? 'audio' : 'es', pool, rng)))
+  // Sentences the learner can understand, today's words first.
+  const usesFresh = (s: Sentence) => Number(fresh.some((w) => uses(s, w)))
+  const ready = shuffle(sentences.filter((s) => unknownIn(s, known) === 0), rng).sort((a, b) => usesFresh(b) - usesFresh(a))
+  const [toHear, toSay = toHear] = ready
+  if (toHear) {
+    const ex = listenTo(toHear, pool, rng)
+    add('listen', listening ? ex : withoutAudio(ex))
+    add('speak', { kind: 'speak', es: toSay.es, da: toSay.da, items: [] })
   }
-  out.push(matchWords(lesson.words, pool, rng))
 
-  const steps: ((s: Sentence) => Exercise)[] = [
-    (s) => buildSentence(s, 'es', pool, rng),
-    (s) => buildSentence(s, 'en', pool, rng),
-    (s) => gapSentence(s, lesson.words, pool, rng),
-    (s) => buildSentence(s, listening ? 'audio' : 'en', pool, rng),
-    (s) => buildSentence(s, 'en', pool, rng),
-    (s) => typeSentence(s),
-  ]
-  const picked = shuffle(lesson.sentences, rng)
-  const offset = steps.length - picked.length
-  picked.forEach((s, i) => out.push(steps[i < 3 ? i : i + offset](s)))
-  out.push(...sample(lesson.words, 2, rng).map(typeWord))
-  return out
+  const newEnds = SECONDS.review + SECONDS.new
+  return { steps, ends: { review: reviewSeconds, new: newEnds, listen: newEnds + SECONDS.listen, speak: SESSION_SECONDS } }
 }
 
-/** Turns review items into exercises, harder the better they are known. */
-export function reviewSession(
-  items: { key: string; box: number }[],
-  { listening, rng = Math.random }: SessionOptions,
-): Exercise[] {
-  const known = items.flatMap(({ key }) => wordsById.get(key.slice(2)) ?? [])
-  const last = Math.max(
-    3,
-    ...items.map(({ key }) =>
-      lessons.findIndex((l) => l.words.some((w) => wordKey(w) === key) || l.sentences.some((s) => sentenceKey(s) === key)),
-    ),
-  )
-  const pool = unique([...lessons.slice(0, last + 1).flatMap((l) => l.words), ...known])
-  return shuffle(items, rng).flatMap(({ key, box }): Exercise[] => {
-    const id = key.slice(2)
-    const word = key.startsWith('w:') ? wordsById.get(id) : undefined
-    if (word) {
-      if (box <= 1) return [chooseWord(word, listening && rng() < 0.5 ? 'audio' : 'es', pool, rng)]
-      return [box === 2 ? chooseWord(word, 'en', pool, rng) : typeWord(word)]
-    }
-    const s = key.startsWith('s:') ? sentencesById.get(id) : undefined
-    if (!s) return []
-    if (box <= 1) return [buildSentence(s, listening && rng() < 0.5 ? 'audio' : 'es', pool, rng)]
-    return [box === 2 ? buildSentence(s, 'en', pool, rng) : typeSentence(s)]
-  })
+/**
+ * The step after the last one shown, or null when the session is over.
+ * A phase that has used up its time gives way to the next, so slow typing never costs all the listening and speaking.
+ */
+export function nextStep({ steps, ends }: SessionPlan, shown: number[], seconds: number): number | null {
+  if (seconds >= SESSION_SECONDS) return null
+  const learned = new Set(shown.map((i) => steps[i].ex).flatMap((ex) => (ex.kind === 'learn' ? [ex.word.es] : [])))
+  for (let i = (shown.at(-1) ?? -1) + 1; i < steps.length; i++) {
+    const { phase, ex } = steps[i]
+    // A new word is tested if, and only if, it has been shown, so it is shown only with time left for the test.
+    if (ex.kind === 'choose') {
+      if (learned.has(ex.es)) return i
+    } else if (seconds + (ex.kind === 'learn' ? (learned.size + 1) * TEST_SECONDS : 0) < ends[phase]) return i
+  }
+  return null
 }
 
-/** The same exercise for someone who cannot listen right now: the Spanish is shown instead of played. */
+/** The same exercise for someone who cannot listen right now: it is shown instead of played. */
 export function withoutAudio(ex: Exercise): Exercise {
-  if (ex.kind === 'choose' && ex.from === 'audio') return { ...ex, from: 'es' }
-  if (ex.kind === 'build' && ex.from === 'audio') {
+  if (ex.kind === 'choose') return { ...ex, from: 'es' }
+  if (ex.kind === 'build') {
     const s = sentencesById.get(ex.es)
-    if (s) return { ...ex, from: 'en', prompt: s.en, answers: spanishAnswers(s) }
+    if (s) return { ...ex, from: 'da', prompt: s.da, answers: spanishAnswers(s) }
   }
   return ex
 }
 
-const knownFolded = new Set([...wordsById.keys()].flatMap((es) => tokens(es).map(fold)))
+const knownFolded = new Set(words.flatMap((w) => tokens(w.es).map(fold)))
 
-export function gradeExercise(ex: Exercise, answer: string): Grade {
-  switch (ex.kind) {
-    case 'choose':
-    case 'gap':
-      return { ok: answer === ex.answer }
-    case 'build':
-      return { ok: gradeText(answer, ex.answers).ok }
-    case 'type':
-      return gradeText(answer, ex.answers, knownFolded)
-    default:
-      return { ok: true }
-  }
+export const isGraded = (ex: Exercise) => ex.kind === 'choose' || ex.kind === 'build' || ex.kind === 'type'
+
+export type Verdict = Grade & { /** One short Danish explanation of a wrong answer. */ why?: string }
+
+export function gradeExercise(ex: Exercise, answer: string): Verdict {
+  if (ex.kind === 'choose') return answer === ex.answer ? { ok: true } : { ok: false, why: meaningOf(answer) }
+  if (ex.kind !== 'build' && ex.kind !== 'type') return { ok: true }
+  // Tiles are ready-made words, so there is no such thing as a typo in them.
+  const grade = ex.kind === 'build' ? { ok: gradeText(answer, ex.answers).ok } : gradeText(answer, ex.answers, knownFolded)
+  return grade.ok ? grade : { ok: false, why: explainText(answer, ex.answers) }
 }
 
+export const ratingOf = (g: Grade): Rating => (!g.ok ? 'again' : g.note ? 'hard' : 'good')
+
 export const solutionOf = (ex: Exercise) =>
-  ex.kind === 'choose' ? ex.answer : ex.kind === 'build' || ex.kind === 'type' ? ex.solution : ex.kind === 'gap' ? ex.es : ''
+  ex.kind === 'choose' ? ex.answer : ex.kind === 'build' || ex.kind === 'type' ? ex.solution : ''

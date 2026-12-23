@@ -1,47 +1,63 @@
 import { useState } from 'react'
-import { Say } from '../components/Exercise.tsx'
-import { lessons } from '../content/course.ts'
-import { dueItems } from '../engine/progress.ts'
-import { wordKey } from '../engine/session.ts'
+import { Say, TipBody } from '../components/Exercise.tsx'
+import { Chevron } from '../components/icons.tsx'
+import { course, words } from '../content/course.ts'
+import { wordKey } from '../engine/progress.ts'
 import { fold } from '../engine/text.ts'
+import { plural } from '../lib/plural.ts'
 import { useStore } from '../lib/store.ts'
-import { useToday } from '../lib/today.ts'
 
-const strength = (box: number) => (box === 0 ? 'Shaky' : box <= 2 ? 'Learning' : box <= 4 ? 'Good' : 'Strong')
+/** From FSRS stability: how many days the word is likely to last. */
+const strength = (days: number) => (days < 2 ? 'Usikker' : days < 8 ? 'På vej' : days < 30 ? 'God' : 'Stærk')
 
-export function Words({ onReview }: { onReview: () => void }) {
+export function Words() {
   const { progress } = useStore()
   const [query, setQuery] = useState('')
-  const learned = lessons.flatMap((l) => l.words).filter((w) => progress.items[wordKey(w)]).reverse()
+  const learned = words.filter((w) => progress.items[wordKey(w.es)]).reverse()
   const q = fold(query.trim().toLowerCase())
-  const shown = learned.filter((w) => fold(`${w.es} ${w.en}`.toLowerCase()).includes(q))
-  const due = dueItems(progress, useToday()).length
+  const shown = learned.filter((w) => fold(`${w.es} ${w.da}`.toLowerCase()).includes(q))
+  const started = course.filter((u) => u.lessons[0].words.some((w) => progress.items[wordKey(w.es)]))
 
   return (
     <main className="screen">
-      <h1>{learned.length === 1 ? '1 word' : `${learned.length} words`}</h1>
-      {learned.length === 0 ? (
-        <p className="lead">Words you meet in lessons are kept here, so you can look them up and hear them again.</p>
-      ) : (
+      <h1>{plural(learned.length, 'ord', 'ord')}</h1>
+      <p className="lead">
+        {learned.length ? `Ud af ${words.length} i kurset.` : 'Her samles de ord, du møder, så du kan slå dem op og høre dem igen.'}
+      </p>
+
+      {started.length > 0 && (
+        <section className="tips" aria-label="Tips">
+          {started.map((u) => (
+            <details key={u.id}>
+              <summary>
+                <span>
+                  <h2>{u.tip.title}</h2>
+                  <span className="sub">{u.title}</span>
+                </span>
+                <Chevron size={18} />
+              </summary>
+              <TipBody lines={u.tip.body} />
+            </details>
+          ))}
+        </section>
+      )}
+
+      {learned.length > 0 && (
         <>
-          <p className="lead">{due ? `${due} ${due === 1 ? 'is' : 'are'} ready for review, sentences included.` : 'Nothing is due for review today.'}</p>
-          <button type="button" className={due ? 'primary tall' : 'secondary tall'} onClick={onReview}>
-            {due ? 'Review now' : 'Practise the shakiest'}
-          </button>
-          <input className="field" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Find a word" aria-label="Find a word in Spanish or English" />
+          <input className="field" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Find et ord" aria-label="Find et ord på spansk eller dansk" />
           <ul className="words">
             {shown.map((w) => (
               <li key={w.es}>
                 <Say text={w.es} />
                 <span>
                   <span lang="es" className="es">{w.es}</span>
-                  <span className="sub">{w.en}</span>
+                  <span className="sub">{w.da}</span>
                 </span>
-                <span className="count">{strength(progress.items[wordKey(w)].box)}</span>
+                <span className="count">{strength(progress.items[wordKey(w.es)].s)}</span>
               </li>
             ))}
           </ul>
-          {shown.length === 0 && <p className="lead">No word you have learned matches “{query}”.</p>}
+          {shown.length === 0 && <p className="lead">Ingen af dine ord passer til “{query}”.</p>}
         </>
       )}
     </main>

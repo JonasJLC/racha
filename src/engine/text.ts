@@ -1,4 +1,4 @@
-import { NAMES } from '../content/course.ts'
+import { NAMES } from '../content/names.ts'
 
 const names = new Set(NAMES.map((n) => n.toLowerCase()))
 
@@ -7,8 +7,7 @@ export const normalize = (text: string) =>
   text
     .normalize('NFC')
     .toLowerCase()
-    .replace(/['`´]/g, '’')
-    .replace(/[¿?¡!.,;:"“”()]/g, ' ')
+    .replace(/[¿?¡!.,;:"“”()'`´’]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
 
@@ -17,12 +16,15 @@ export const fold = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '
 
 export const tokens = (text: string) => normalize(text).split(' ').filter(Boolean)
 
-/** How a word is written on a tile: lowercase, except names and the English "I". */
+/** How a Spanish word is written on a tile: lowercase, except names. */
 export const tileLabels = (text: string) =>
   text
     .replace(/[¿?¡!.,;:"“”()]/g, ' ')
     .split(/\s+/)
     .filter(Boolean)
-    .map((t) => (names.has(t.toLowerCase()) || t === 'I' || t === 'Spanish' || t === 'English' ? t : t.toLowerCase()))
+    .map((t) => (names.has(t.toLowerCase()) ? t : t.toLowerCase()))
 
 export const isName = (token: string) => names.has(token)
+
+/** The word itself and what it could be the plural of. */
+export const singulars = (t: string) => [t, t.replace(/s$/, ''), t.replace(/es$/, '')]
