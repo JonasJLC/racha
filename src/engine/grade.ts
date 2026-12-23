@@ -6,7 +6,7 @@ export type Grade = { ok: boolean; note?: Note }
 const DROPPABLE = ['yo', 'tú', 'nosotros', 'vosotros']
 const PRONOUN_OF: Record<string, string> = {
   ...Object.fromEntries(
-    ['soy', 'tengo', 'quiero', 'voy', 'hablo', 'como', 'bebo', 'trabajo', 'vivo', 'estudio'].map((v) => [v, 'yo']),
+    ['soy', 'tengo', 'quiero', 'voy', 'hablo', 'como', 'bebo', 'trabajo', 'vivo', 'estudio', 'busco', 'necesito', 'puedo', 'estoy', 'entiendo'].map((v) => [v, 'yo']),
   ),
   ...Object.fromEntries(['eres', 'tienes', 'quieres', 'vas', 'hablas'].map((v) => [v, 'tú'])),
   ...Object.fromEntries(['somos', 'vamos', 'queremos', 'tenemos'].map((v) => [v, 'nosotros'])),

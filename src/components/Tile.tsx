@@ -1,11 +1,12 @@
 /**
  * One azulejo. The motif sits in the corners, so a rosette only closes where four laid tiles meet:
- * days in a row join into a pattern and a missed day breaks it.
+ * days in a row join into a pattern and a missed day breaks it. A frozen day carries the same motif
+ * in outline: it holds the pattern together without being a painted tile.
  */
-export function Tile({ state }: { state: 'laid' | 'today' | 'missed' | 'ahead' }) {
-  if (state !== 'laid') return <span className={`tile ${state}`} aria-hidden="true" />
+export function Tile({ state }: { state: 'laid' | 'frozen' | 'today' | 'missed' | 'ahead' }) {
+  if (state !== 'laid' && state !== 'frozen') return <span className={`tile ${state}`} aria-hidden="true" />
   return (
-    <svg className="tile laid" viewBox="0 0 48 48" aria-hidden="true">
+    <svg className={`tile ${state}`} viewBox="0 0 48 48" aria-hidden="true">
       <rect width="48" height="48" className="glaze" />
       {[0, 90, 180, 270].map((turn) => (
         <g key={turn} transform={`rotate(${turn} 24 24)`}>

@@ -1,8 +1,11 @@
 import { useRef, useState } from 'react'
-import { dayOf, emptyProgress, parseProgress, type Progress } from '../engine/progress.ts'
+import { Account } from '../components/Account.tsx'
+import { asReplacement, dayOf, emptyProgress, parseProgress, type Progress } from '../engine/progress.ts'
 import { saveFile } from '../lib/platform.ts'
+import { plural } from '../lib/plural.ts'
 import { speak, useVoiceName } from '../lib/speech.ts'
 import { setProgress, setSettings, useStore } from '../lib/store.ts'
+import { isSyncAvailable, sync } from '../lib/sync.ts'
 
 function Switch({ label, hint, on, onChange }: { label: string; hint: string; on: boolean; onChange: (on: boolean) => void }) {
   return (
@@ -16,15 +19,19 @@ function Switch({ label, hint, on, onChange }: { label: string; hint: string; on
   )
 }
 
-const summary = (p: Progress) => `${Object.keys(p.done).length} lessons and ${Object.keys(p.days).length} days of practice`
+const summary = (p: Progress) => `${plural(Object.keys(p.days).length, 'dags øvelse', 'dages øvelse')} og ${plural(Object.keys(p.items).length, 'ord eller sætning', 'ord og sætninger')}`
 
-export function Settings() {
+/** Taps on the version that open the speech test. It is a trial for version 2, not something to stumble upon. */
+const TAPS = 5
+
+export function Settings({ onSpeechTest }: { onSpeechTest: () => void }) {
   const { progress, settings } = useStore()
   const voice = useVoiceName()
   const file = useRef<HTMLInputElement>(null)
   const dialog = useRef<HTMLDialogElement>(null)
   const [pending, setPending] = useState<Progress | null>(null)
   const [message, setMessage] = useState('')
+  const taps = useRef(0)
 
   const backUp = async () => {
     const today = dayOf(new Date())
@@ -42,7 +49,7 @@ export function Settings() {
       // Not JSON; handled below with every other unusable file.
     }
     if (file.current) file.current.value = ''
-    if (!parsed) return setMessage(`${f.name} is not a racha backup. Nothing was changed.`)
+    if (!parsed) return setMessage(`${f.name} er ikke en sikkerhedskopi fra racha. Intet er ændret.`)
     setMessage('')
     ask(parsed)
   }
@@ -54,61 +61,79 @@ export function Settings() {
 
   return (
     <main className="screen settings">
-      <h1>Settings</h1>
+      <h1>Indstillinger</h1>
+
+      {isSyncAvailable && (
+        <section>
+          <h2>Konto</h2>
+          <Account />
+        </section>
+      )}
 
       <section>
-        <h2>Sound</h2>
-        <Switch label="Listening exercises" hint="Turn off when you can’t have sound on" on={settings.listening} onChange={(listening) => setSettings({ listening })} />
-        <Switch label="Say the answer" hint="Hear the Spanish after each exercise" on={settings.sayAnswers} onChange={(sayAnswers) => setSettings({ sayAnswers })} />
-        <Switch label="Speak slowly" hint="For everything the app says" on={settings.slow} onChange={(slow) => setSettings({ slow })} />
+        <h2>Lyd</h2>
+        <Switch label="Lytteøvelser" hint="Slå fra, når du ikke kan have lyd på" on={settings.listening} onChange={(listening) => setSettings({ listening })} />
+        <Switch label="Sig svaret" hint="Hør det spanske efter hver øvelse" on={settings.sayAnswers} onChange={(sayAnswers) => setSettings({ sayAnswers })} />
+        <Switch label="Tal langsomt" hint="Gælder alt, hvad appen siger" on={settings.slow} onChange={(slow) => setSettings({ slow })} />
         <button type="button" className="row" onClick={() => speak('Hola, ¿cómo te llamas?')}>
           <span>
-            Test the voice
-            <span className="sub">{voice ? `Using ${voice}` : 'No Spanish voice found on this device'}</span>
+            Prøv stemmen
+            <span className="sub">{voice ? `Bruger ${voice}` : 'Ingen spansk stemme fundet på denne enhed'}</span>
           </span>
         </button>
       </section>
 
       <section>
-        <h2>Your progress</h2>
-        <p className="sub">It lives only on this device. Deleting the app deletes it, so save a backup now and then.</p>
+        <h2>Dine fremskridt</h2>
+        <p className="sub">{isSyncAvailable ? 'Uden login findes de kun på denne enhed, og de forsvinder, hvis du sletter appen.' : 'De findes kun på denne enhed og forsvinder, hvis du sletter appen, så gem en sikkerhedskopi nu og da.'}</p>
         <button type="button" className="row" onClick={backUp}>
           <span>
-            Save a backup
-            <span className="sub">{settings.lastBackup ? `Last saved ${settings.lastBackup}` : 'Never saved'}</span>
+            Gem en sikkerhedskopi
+            <span className="sub">{settings.lastBackup ? `Sidst gemt ${settings.lastBackup}` : 'Aldrig gemt'}</span>
           </span>
         </button>
         <button type="button" className="row" onClick={() => file.current?.click()}>
           <span>
-            Restore a backup
-            <span className="sub">Replaces what is here now</span>
+            Gendan en sikkerhedskopi
+            <span className="sub">Erstatter det, der er her nu</span>
           </span>
         </button>
         <input ref={file} type="file" accept="application/json,.json" hidden onChange={(e) => readBackup(e.target.files?.[0])} />
         <button type="button" className="row danger" onClick={() => ask(emptyProgress())}>
-          <span>Erase all progress</span>
+          <span>Slet alle fremskridt</span>
         </button>
         <p role="status" className="message">{message}</p>
       </section>
 
+      <button
+        type="button"
+        className="quiet version"
+        onClick={() => {
+          if (++taps.current >= TAPS) onSpeechTest()
+        }}
+      >
+        racha, version 1
+      </button>
+
       <dialog ref={dialog} aria-labelledby="replace-title">
-        <h2 id="replace-title">{erasing ? 'Erase all progress?' : 'Replace your progress?'}</h2>
+        <h2 id="replace-title">{erasing ? 'Slet alle fremskridt?' : 'Erstat dine fremskridt?'}</h2>
         <p>
-          This device has {summary(progress)}.{' '}
-          {erasing || !pending ? 'It will be gone for good unless you have a backup.' : `The backup has ${summary(pending)}.`}
+          Her ligger {summary(progress)}.{' '}
+          {erasing || !pending ? 'Det forsvinder for altid, også fra din konto, medmindre du har en sikkerhedskopi.' : `Sikkerhedskopien har ${summary(pending)}.`}
         </p>
         <button
           type="button"
           className="primary destructive"
           onClick={() => {
-            if (pending) setProgress(pending)
+            if (pending) setProgress(asReplacement(pending, new Date()))
+            void sync()
             dialog.current?.close()
           }}
         >
-          {erasing ? 'Erase' : 'Replace'}
+          {erasing ? 'Slet' : 'Erstat'}
         </button>
         <button type="button" className="quiet" onClick={() => dialog.current?.close()}>
-          Cancel
+          Annullér
         </button>
       </dialog>
     </main>

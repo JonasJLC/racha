@@ -1,19 +1,37 @@
-import { lessons, sentencesById, wordsById } from '../content/course.ts'
+import { FSRS6_DEFAULT_WEIGHTS, FSRS6Model } from 'ts-fsrs/models/fsrs-6'
+import { sentencesById, words, wordsById } from '../content/course.ts'
+import type { Word } from '../content/types.ts'
 
 /** A local calendar day, "2026-12-21". The streak follows the phone's clock, not UTC. */
 export type Day = string
 
-export type Item = { box: number; due: Day }
-export type Progress = {
-  version: 1
-  /** Finished sessions per day. */
-  days: Record<Day, number>
-  /** Lesson id to the day it was first finished. */
-  done: Record<string, Day>
-  items: Record<string, Item>
+/** How an answer went: a miss, right with a slip in accents or spelling, or clean. */
+export type Rating = 'again' | 'hard' | 'good'
+
+export type Item = {
+  /** FSRS stability: days until the chance of remembering falls to 90%. */
+  s: number
+  /** FSRS difficulty, 1 to 10. */
+  d: number
+  /** First and latest day it was practised. */
+  since: Day
+  last: Day
+  due: Day
 }
 
-export const emptyProgress = (): Progress => ({ version: 1, days: {}, done: {}, items: {} })
+export type Progress = {
+  version: 2
+  /** Finished sessions per day. */
+  days: Record<Day, number>
+  items: Record<string, Item>
+  /** When progress was last erased or replaced on purpose, so that syncing does not bring the old data back. */
+  reset?: { at: number; day: Day }
+}
+
+export const emptyProgress = (): Progress => ({ version: 2, days: {}, items: {} })
+
+export const wordKey = (es: string) => `w:${es}`
+export const sentenceKey = (es: string) => `s:${es}`
 
 export const dayOf = (d: Date): Day =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
@@ -23,89 +41,159 @@ export function addDays(day: Day, n: number): Day {
   return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10)
 }
 
+const daysBetween = (from: Day, to: Day) => Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000)
+
 /** Monday is 0. */
 export const weekday = (day: Day) => (new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7
 
-/** Days in a row up to today. A streak that reached yesterday still stands: today is not over. */
-export function currentStreak(days: Progress['days'], today: Day): number {
-  let day = days[today] ? today : addDays(today, -1)
-  let n = 0
-  while (days[day]) {
-    n++
-    day = addDays(day, -1)
+const DAYS_PER_FREEZE = 7
+const MAX_FREEZES = 2
+
+export type Streak = {
+  current: number
+  best: number
+  /** Freezes left to use. */
+  freezes: number
+  /** Missed days that a freeze covered. */
+  frozen: Set<Day>
+}
+
+/**
+ * Replays the whole history, so freezes need no storage of their own and two devices always agree.
+ * A freeze keeps the streak alive but does not make it longer. Today is not over, so it is never a missed day.
+ */
+export function streakOf(days: Progress['days'], today: Day): Streak {
+  const out: Streak = { current: 0, best: 0, freezes: 0, frozen: new Set() }
+  const first = Object.keys(days).sort()[0]
+  if (!first) return out
+  let practised = 0
+  for (let day = first; day <= today; day = addDays(day, 1)) {
+    if (days[day]) {
+      out.current++
+      practised++
+      if (practised % DAYS_PER_FREEZE === 0) out.freezes = Math.min(out.freezes + 1, MAX_FREEZES)
+    } else if (day === today) {
+      break
+    } else if (out.current && out.freezes) {
+      out.freezes--
+      out.frozen.add(day)
+    } else {
+      out.current = 0
+    }
+    out.best = Math.max(out.best, out.current)
   }
-  return n
+  return out
 }
 
-export function bestStreak(days: Progress['days']): number {
-  let best = 0
-  let run = 0
-  let previous = ''
-  for (const day of Object.keys(days).sort()) {
-    run = previous && addDays(previous, 1) === day ? run + 1 : 1
-    best = Math.max(best, run)
-    previous = day
-  }
-  return best
+/** Whole days only: the session is once a day, so FSRS's steps within a day are switched off. */
+const fsrs = FSRS6Model.create({
+  config: { weights: [...FSRS6_DEFAULT_WEIGHTS], enableShortTerm: false, numRelearningSteps: 0 },
+})
+const RETENTION = 0.9
+const MAX_INTERVAL = 365
+const GRADE = { again: 1, hard: 2, good: 3 } as const
+
+function schedule(item: Item | undefined, rating: Rating, today: Day): Item {
+  // Getting it right again the same day proves nothing new, and must not postpone something just missed.
+  if (item && rating !== 'again' && item.last >= today) return item
+  const next = fsrs.step({
+    memoryState: item ? { stability: item.s, difficulty: item.d } : null,
+    rating: GRADE[rating],
+    elapsedDays: item ? Math.max(0, daysBetween(item.last, today)) : 0,
+  })
+  const interval = rating === 'again' ? 1 : Math.min(fsrs.nextInterval(next, RETENTION), MAX_INTERVAL)
+  return { s: next.stability, d: next.difficulty, since: item?.since ?? today, last: today, due: addDays(today, interval) }
 }
 
-/** Days until an item returns, by box. A miss sends it back to box 0. */
-const INTERVALS = [1, 2, 4, 8, 16, 32, 64]
-
-function schedule(item: Item | undefined, ok: boolean, today: Day): Item {
-  if (!ok) return { box: 0, due: addDays(today, INTERVALS[0]) }
-  // Practising early is fine but proves little, so it does not move the item up.
-  if (item && item.due > today) return item
-  const box = item ? Math.min(item.box + 1, INTERVALS.length - 1) : 1
-  return { box, due: addDays(today, INTERVALS[box]) }
-}
-
-/** results: for each review item, whether every first attempt at it was right. */
-export function finishSession(
-  p: Progress,
-  results: Record<string, boolean>,
-  today: Day,
-  lessonId?: string,
-): Progress {
+/** results: for each review item, its worst rating in the session. */
+export function finishSession(p: Progress, results: Record<string, Rating>, today: Day): Progress {
   const items = { ...p.items }
-  for (const [key, ok] of Object.entries(results)) items[key] = schedule(items[key], ok, today)
-  return {
-    ...p,
-    items,
-    days: { ...p.days, [today]: (p.days[today] ?? 0) + 1 },
-    done: lessonId && !p.done[lessonId] ? { ...p.done, [lessonId]: today } : p.done,
+  for (const [key, rating] of Object.entries(results)) {
+    // Sentences are met in passing, so a new one only joins the reviews when it went wrong.
+    if (key.startsWith('s:') && !items[key] && rating !== 'again') continue
+    items[key] = schedule(items[key], rating, today)
   }
+  return { ...p, items, days: { ...p.days, [today]: (p.days[today] ?? 0) + 1 } }
 }
 
 const exists = (key: string) => (key.startsWith('w:') ? wordsById : sentencesById).has(key.slice(2))
 
-export function dueItems(p: Progress, today: Day) {
-  return Object.entries(p.items)
-    .filter(([key, item]) => item.due <= today && exists(key))
-    .sort(([, a], [, b]) => a.due.localeCompare(b.due) || a.box - b.box)
-    .map(([key, item]) => ({ key, box: item.box }))
-}
+const keysBy = (p: Progress, keep: (i: Item) => boolean, order: (a: Item, b: Item) => number) =>
+  Object.entries(p.items)
+    .filter(([key, item]) => keep(item) && exists(key))
+    .sort(([, a], [, b]) => order(a, b))
+    .map(([key]) => key)
+
+/** Longest overdue first, then the shakiest. */
+export const dueItems = (p: Progress, today: Day) =>
+  keysBy(p, (i) => i.due <= today, (a, b) => a.due.localeCompare(b.due) || a.s - b.s)
 
 /** What to practise when nothing is due: the shakiest items first. */
-export function weakestItems(p: Progress) {
-  return Object.entries(p.items)
-    .filter(([key]) => exists(key))
-    .sort(([, a], [, b]) => a.box - b.box || a.due.localeCompare(b.due))
-    .map(([key, item]) => ({ key, box: item.box }))
+export const weakestItems = (p: Progress) => keysBy(p, () => true, (a, b) => a.s - b.s)
+
+const NEW_PER_DAY = 3
+
+/** The next words in course order, minus what was already introduced today. */
+export function newWords(p: Progress, today: Day): Word[] {
+  const introduced = Object.entries(p.items).filter(([key, i]) => key.startsWith('w:') && i.since === today).length
+  return words.filter((w) => !p.items[wordKey(w.es)]).slice(0, Math.max(0, NEW_PER_DAY - introduced))
 }
 
-/** The first unfinished lesson, or undefined when the course is finished. */
-export const nextLesson = (p: Progress) => lessons.find((l) => !p.done[l.id])
+/** Combines two copies of the progress, such as the phone's and the server's. The order does not matter. */
+export function mergeProgress(a: Progress, b: Progress): Progress {
+  const [older, newer] = (a.reset?.at ?? 0) <= (b.reset?.at ?? 0) ? [a, b] : [b, a]
+  const isSame = (older.reset?.at ?? 0) === (newer.reset?.at ?? 0)
+  // From a copy that missed the reset, only what was practised after that day still counts.
+  const counts = (day: Day) => isSame || day > newer.reset!.day
+  const days = { ...newer.days }
+  for (const [day, n] of Object.entries(older.days)) if (counts(day)) days[day] = Math.max(days[day] ?? 0, n)
+  const items = { ...newer.items }
+  for (const [key, item] of Object.entries(older.items)) {
+    if (!counts(item.last)) continue
+    const other = items[key]
+    if (!other || item.last > other.last || (item.last === other.last && isWeaker(item, other))) items[key] = item
+  }
+  return { version: 2, days, items, ...(newer.reset && { reset: newer.reset }) }
+}
 
-/** Reads a backup or stored state. Returns null when it is not ours. */
+const isWeaker = (a: Item, b: Item) => (a.due !== b.due ? a.due < b.due : a.s < b.s)
+
+/** Marks progress that replaces everything before it: a restored backup, or a clean slate. */
+export const asReplacement = (p: Progress, now: Date): Progress => ({ ...p, reset: { at: now.getTime(), day: dayOf(now) } })
+
+type Fields = Record<string, unknown>
+const isMap = (x: unknown): x is Fields => typeof x === 'object' && x !== null && !Array.isArray(x)
+const isDay = (x: unknown): x is Day => typeof x === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x) && !Number.isNaN(Date.parse(x))
+const areDays = (x: unknown) => isMap(x) && Object.entries(x).every(([d, n]) => isDay(d) && typeof n === 'number')
+
+/** Days between reviews in version 1, by box. */
+const V1_INTERVALS = [1, 2, 4, 8, 16, 32, 64]
+
+/** Version 1 had boxes with fixed intervals. The interval becomes the stability, and due dates stay as they were. */
+function fromVersion1(p: Fields): Progress | null {
+  if (!areDays(p.days) || !isMap(p.items)) return null
+  const items: Record<string, Item> = {}
+  for (const [key, i] of Object.entries(p.items)) {
+    if (!isMap(i) || !Number.isInteger(i.box) || (i.box as number) < 0 || !isDay(i.due)) return null
+    const interval = V1_INTERVALS[Math.min(i.box as number, V1_INTERVALS.length - 1)]
+    const last = addDays(i.due, -interval)
+    items[key] = { s: interval, d: i.box === 0 ? 7 : 5, since: last, last, due: i.due }
+  }
+  return { version: 2, days: p.days as Progress['days'], items }
+}
+
+/** Reads a backup, stored state or the server's copy. Returns null when it is not ours. */
 export function parseProgress(value: unknown): Progress | null {
-  const p = value as Partial<Progress> | null
-  const isMap = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x)
-  const isDay = (x: unknown) => typeof x === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x)
-  if (!isMap(p) || p.version !== 1 || !isMap(p.days) || !isMap(p.done) || !isMap(p.items)) return null
-  const ok =
-    Object.entries(p.days).every(([d, n]) => isDay(d) && typeof n === 'number') &&
-    Object.values(p.done).every(isDay) &&
-    Object.values(p.items).every((i) => isMap(i) && Number.isInteger(i.box) && (i.box as number) >= 0 && isDay(i.due))
-  return ok ? { version: 1, days: p.days, done: p.done, items: p.items } as Progress : null
+  if (!isMap(value)) return null
+  if (value.version === 1) return fromVersion1(value)
+  const { version, days, items, reset } = value
+  if (version !== 2 || !areDays(days) || !isMap(items)) return null
+  const isItem = (i: unknown) =>
+    isMap(i) &&
+    Number.isFinite(i.s) && (i.s as number) >= 0.001 &&
+    Number.isFinite(i.d) && (i.d as number) >= 1 && (i.d as number) <= 10 &&
+    isDay(i.since) && isDay(i.last) && isDay(i.due)
+  if (!Object.values(items).every(isItem)) return null
+  if (reset !== undefined && !(isMap(reset) && Number.isFinite(reset.at) && isDay(reset.day))) return null
+  return { version, days, items, ...(reset !== undefined && { reset }) } as Progress
 }
