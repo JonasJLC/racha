@@ -14,7 +14,7 @@ export default defineConfig({
       manifest: {
         name: 'racha',
         short_name: 'racha',
-        description: 'Tre minutters spansk om dagen',
+        description: 'Spansk og eksamenstræning, få minutter ad gangen',
         lang: 'da',
         display: 'standalone',
         orientation: 'portrait',

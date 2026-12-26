@@ -95,7 +95,7 @@ const version1 = {
 
 test('version 1 progress keeps its days, items and due dates', () => {
   const p = parseProgress(version1)!
-  expect(p.version).toBe(2)
+  expect(p.version).toBe(3)
   expect(p.days).toEqual(version1.days)
   expect(p.items['w:hola']).toEqual({ s: 8, d: 5, since: '2026-12-01', last: '2026-12-01', due: '2026-12-09' })
   expect(p.items['w:adiós'].due).toBe('2026-12-02')
@@ -104,12 +104,19 @@ test('version 1 progress keeps its days, items and due dates', () => {
   expect(after.items['w:hola'].due > after.items['w:adiós'].due).toBe(true)
 })
 
+test('version 2 progress keeps everything and starts without exam practice', () => {
+  const p = asReplacement(finishSession(emptyProgress(), { 'w:hola': 'good' }, '2026-12-01'), new Date(2026, 11, 2))
+  const { exams, ...rest } = p
+  expect(parseProgress({ ...rest, version: 2 })).toEqual(p)
+  expect(exams).toEqual({ days: {}, answers: {} })
+})
+
 test('backups round-trip and junk is refused', () => {
   const p = asReplacement(finishSession(emptyProgress(), { 'w:hola': 'good' }, '2026-12-01'), new Date(2026, 11, 2))
   expect(parseProgress(JSON.parse(JSON.stringify(p)))).toEqual(p)
   const item = p.items['w:hola']
   const junk = [
-    null, 3, {}, { ...p, version: 3 }, { ...p, days: { yesterday: 1 } }, { ...p, reset: {} },
+    null, 3, {}, { ...p, version: 4 }, { ...p, exams: undefined }, { ...p, days: { yesterday: 1 } }, { ...p, reset: {} },
     { ...p, items: { a: { ...item, s: 0 } } }, { ...p, items: { a: { ...item, due: 'soon' } } },
     { ...version1, items: { a: { box: -1, due: '2026-12-01' } } },
   ]

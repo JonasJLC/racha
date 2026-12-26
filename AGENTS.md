@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) and other coding agents when working with code in this repository. `CLAUDE.md` is a symlink to it: edit `AGENTS.md`.
 
-racha ("streak") is a personal Spanish course for one learner: a complete beginner, taught from Danish, in the Spanish of Spain (vosotros, zumo, es-ES voice). One session a day takes at most three minutes. It is a static web app installed on an iPhone through Safari's Add to Home Screen. Progress lives in the phone's localStorage and, after a login with e-mail and password, is synced to Supabase. Everything the learner reads is in Danish; code, comments and docs are in English.
+racha ("streak") is a personal Spanish course for one learner: a complete beginner, taught from Danish, in the Spanish of Spain (vosotros, zumo, es-ES voice). One session a day takes at most three minutes. It is a static web app installed on an iPhone through Safari's Add to Home Screen. Progress lives in the phone's localStorage and, after a login with e-mail and password, is synced to Supabase. It also has a tab for practising two certification exams, Microsoft AI-103 and Claude CCDV-F, in rounds of five minutes. Everything the learner reads is in Danish, except exam questions, explanations and topic names, which are in English like the exams; code, comments and docs are in English.
 
 ## Commands
 
@@ -24,13 +24,17 @@ Every push to `main` runs lint, tests and build, then publishes to https://jonas
 Data flows one way: `content` → `engine` → `screens`.
 
 - **`src/content/course.ts`** is the whole course: units → lessons → words and sentences. Lessons are not shown in the app; they set the order in which words are introduced.
-- **`src/engine/`** is pure logic with no DOM or React, and holds all the tests. Anything date- or chance-based takes `today` or `rng` as an argument.
+- **`src/content/exams/`** has one file per exam: domains with their official weights → skills → questions, each with an explanation and a link to its source.
+- **`src/engine/`** is pure logic with no DOM or React, and holds nearly all the tests. Anything date- or chance-based takes `today` or `rng` as an argument.
   - `session.ts` plans the day (`dailySession`: review, new words, listening, speaking), decides what comes next as the clock runs (`nextStep`) and grades answers. An `Exercise` is a union on `kind`.
   - `grade.ts` decides what counts as right: missing accents and one-letter typos pass with a note, but never a slip in a word's ending, because endings carry gender and person. Subject pronouns may be left out or added.
   - `explain.ts` puts one short Danish sentence on what was wrong.
   - `progress.ts` holds the streak and its freezes, the FSRS scheduling (`ts-fsrs`, whole days), merging of two copies, and the validation of stored data and backups.
+  - `exam.ts` works out readiness, weak skills, the round, points and milestones. All of it is derived from the answers, so nothing of it is stored.
+  - `exam-progress.ts` records, merges and validates exam answers and finished rounds.
 - **`src/lib/store.ts`** is the only place that touches localStorage, apart from the login, which the Supabase client stores itself. `src/lib/sync.ts` is the only place that talks to Supabase. `src/lib/speech.ts` wraps the browser's speech synthesis.
 - **`src/screens/Session.tsx`** plays a session. A missed exercise is not repeated; it returns the next day. Nothing is saved until the session is finished.
+- **`src/screens/ExamRound.tsx`** plays an exam round. Here every answer is saved at once, but only a finished round counts as a day.
 - **`src/screens/SpeechTest.tsx`** is a hidden trial of speech recognition: tap the version at the bottom of Settings five times.
 
 A new exercise kind touches the `Exercise` union, `gradeExercise`, `isGraded` and `solutionOf` in `session.ts`, the view in `components/Exercise.tsx`, and `check()` in `session.test.ts`.
@@ -50,7 +54,10 @@ A new exercise kind touches the `Exercise` union, `gradeExercise`, `isGraded` an
 
 - **Content ids are permanent.** A word's or sentence's `es` text and a lesson's `id` are the keys of saved progress. Changing one loses its history; changing `da`, `note` or alternatives is safe.
 - **Sentences may only use words taught by then**, and every `es` and `da` must be unique, or a typed answer could have two right solutions. `course.test.ts` enforces both. Names go in `NAMES`; plurals are allowed from unit 5.
-- **Changing the shape of `Progress`** needs a new `version` and a migration in `parseProgress`, which otherwise rejects existing data and old backups. `fromVersion1` shows how.
+- **Exam question ids are permanent** too, and so is what a question asks: rewrite the wording freely, but give a different question a new id.
+- **Exam questions must be original.** The repository is public: never copy from an exam, an official guide or a dump. Check the facts against the linked source. `exams.test.ts` checks the form, and that the right option is not given away by its length.
+- **Changing the shape of `Progress`** needs a new `version` and a migration in `parseProgress`, which otherwise rejects existing data and old backups. `fromVersion1` shows how. Version 3 added `exams`.
+- **There are two streaks**, `days` for Spanish and `exams.days` for exams, with the same rules.
 - **Freezes are not stored.** `streakOf` replays the history of days, so changing its rules changes past streaks too.
 - **Days are local calendar days** (`Day`, "2026-12-21"), never UTC timestamps. In components use `useToday()`, since the app can stay open past midnight.
 - **Service worker updates are prompted** (`registerType: 'prompt'`), so that a reload never interrupts a lesson.

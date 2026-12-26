@@ -1,6 +1,8 @@
 import { FSRS6_DEFAULT_WEIGHTS, FSRS6Model } from 'ts-fsrs/models/fsrs-6'
 import { sentencesById, words, wordsById } from '../content/course.ts'
 import type { Word } from '../content/types.ts'
+import { emptyExams, mergeExams, parseExams, type ExamProgress } from './exam-progress.ts'
+import { isDay, isItem, isMap, areDays, type Fields } from './validate.ts'
 
 /** A local calendar day, "2026-12-21". The streak follows the phone's clock, not UTC. */
 export type Day = string
@@ -20,15 +22,17 @@ export type Item = {
 }
 
 export type Progress = {
-  version: 2
+  version: 3
   /** Finished sessions per day. */
   days: Record<Day, number>
   items: Record<string, Item>
+  /** Exam practice, kept apart from the Spanish: it has its own days and streak. */
+  exams: ExamProgress
   /** When progress was last erased or replaced on purpose, so that syncing does not bring the old data back. */
   reset?: { at: number; day: Day }
 }
 
-export const emptyProgress = (): Progress => ({ version: 2, days: {}, items: {} })
+export const emptyProgress = (): Progress => ({ version: 3, days: {}, items: {}, exams: emptyExams() })
 
 export const wordKey = (es: string) => `w:${es}`
 export const sentenceKey = (es: string) => `s:${es}`
@@ -41,7 +45,7 @@ export function addDays(day: Day, n: number): Day {
   return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10)
 }
 
-const daysBetween = (from: Day, to: Day) => Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000)
+export const daysBetween = (from: Day, to: Day) => Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000)
 
 /** Monday is 0. */
 export const weekday = (day: Day) => (new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7
@@ -93,7 +97,7 @@ const RETENTION = 0.9
 const MAX_INTERVAL = 365
 const GRADE = { again: 1, hard: 2, good: 3 } as const
 
-function schedule(item: Item | undefined, rating: Rating, today: Day): Item {
+export function schedule(item: Item | undefined, rating: Rating, today: Day): Item {
   // Getting it right again the same day proves nothing new, and must not postpone something just missed.
   if (item && rating !== 'again' && item.last >= today) return item
   const next = fsrs.step({
@@ -139,32 +143,34 @@ export function newWords(p: Progress, today: Day): Word[] {
   return words.filter((w) => !p.items[wordKey(w.es)]).slice(0, Math.max(0, NEW_PER_DAY - introduced))
 }
 
+/** Adds the days of an older copy that still count. */
+export function mergeDays(newer: Record<Day, number>, older: Record<Day, number>, counts: (day: Day) => boolean) {
+  const days = { ...newer }
+  for (const [day, n] of Object.entries(older)) if (counts(day)) days[day] = Math.max(days[day] ?? 0, n)
+  return days
+}
+
 /** Combines two copies of the progress, such as the phone's and the server's. The order does not matter. */
 export function mergeProgress(a: Progress, b: Progress): Progress {
   const [older, newer] = (a.reset?.at ?? 0) <= (b.reset?.at ?? 0) ? [a, b] : [b, a]
   const isSame = (older.reset?.at ?? 0) === (newer.reset?.at ?? 0)
   // From a copy that missed the reset, only what was practised after that day still counts.
   const counts = (day: Day) => isSame || day > newer.reset!.day
-  const days = { ...newer.days }
-  for (const [day, n] of Object.entries(older.days)) if (counts(day)) days[day] = Math.max(days[day] ?? 0, n)
+  const days = mergeDays(newer.days, older.days, counts)
   const items = { ...newer.items }
   for (const [key, item] of Object.entries(older.items)) {
     if (!counts(item.last)) continue
     const other = items[key]
     if (!other || item.last > other.last || (item.last === other.last && isWeaker(item, other))) items[key] = item
   }
-  return { version: 2, days, items, ...(newer.reset && { reset: newer.reset }) }
+  const exams = mergeExams(newer.exams, older.exams, counts)
+  return { version: 3, days, items, exams, ...(newer.reset && { reset: newer.reset }) }
 }
 
-const isWeaker = (a: Item, b: Item) => (a.due !== b.due ? a.due < b.due : a.s < b.s)
+export const isWeaker = (a: Item, b: Item) => (a.due !== b.due ? a.due < b.due : a.s < b.s)
 
 /** Marks progress that replaces everything before it: a restored backup, or a clean slate. */
 export const asReplacement = (p: Progress, now: Date): Progress => ({ ...p, reset: { at: now.getTime(), day: dayOf(now) } })
-
-type Fields = Record<string, unknown>
-const isMap = (x: unknown): x is Fields => typeof x === 'object' && x !== null && !Array.isArray(x)
-const isDay = (x: unknown): x is Day => typeof x === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x) && !Number.isNaN(Date.parse(x))
-const areDays = (x: unknown) => isMap(x) && Object.entries(x).every(([d, n]) => isDay(d) && typeof n === 'number')
 
 /** Days between reviews in version 1, by box. */
 const V1_INTERVALS = [1, 2, 4, 8, 16, 32, 64]
@@ -179,7 +185,7 @@ function fromVersion1(p: Fields): Progress | null {
     const last = addDays(i.due, -interval)
     items[key] = { s: interval, d: i.box === 0 ? 7 : 5, since: last, last, due: i.due }
   }
-  return { version: 2, days: p.days as Progress['days'], items }
+  return { version: 3, days: p.days as Progress['days'], items, exams: emptyExams() }
 }
 
 /** Reads a backup, stored state or the server's copy. Returns null when it is not ours. */
@@ -187,13 +193,10 @@ export function parseProgress(value: unknown): Progress | null {
   if (!isMap(value)) return null
   if (value.version === 1) return fromVersion1(value)
   const { version, days, items, reset } = value
-  if (version !== 2 || !areDays(days) || !isMap(items)) return null
-  const isItem = (i: unknown) =>
-    isMap(i) &&
-    Number.isFinite(i.s) && (i.s as number) >= 0.001 &&
-    Number.isFinite(i.d) && (i.d as number) >= 1 && (i.d as number) <= 10 &&
-    isDay(i.since) && isDay(i.last) && isDay(i.due)
+  // Version 2 had no exams. Everything else is unchanged.
+  const exams = version === 2 ? emptyExams() : version === 3 ? parseExams(value.exams) : null
+  if (!exams || !areDays(days) || !isMap(items)) return null
   if (!Object.values(items).every(isItem)) return null
   if (reset !== undefined && !(isMap(reset) && Number.isFinite(reset.at) && isDay(reset.day))) return null
-  return { version, days, items, ...(reset !== undefined && { reset }) } as Progress
+  return { version: 3, days, items, exams, ...(reset !== undefined && { reset }) } as Progress
 }
