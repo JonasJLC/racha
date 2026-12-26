@@ -39,12 +39,12 @@ function Prompt({ from, text, slowable }: { from: 'es' | 'da' | 'audio'; text: s
   )
 }
 
-function Title({ children }: { children: ReactNode }) {
+export function Title({ children, lang }: { children: ReactNode; lang?: string }) {
   const ref = useRef<HTMLHeadingElement>(null)
   // Moves VoiceOver to each new exercise.
   useEffect(() => ref.current?.focus(), [])
   return (
-    <h1 ref={ref} tabIndex={-1}>
+    <h1 ref={ref} tabIndex={-1} lang={lang}>
       {children}
     </h1>
   )

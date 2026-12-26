@@ -4,6 +4,17 @@ Three minutes of Spanish a day. A personal web app for learning the Spanish of S
 
 One button starts the day's session: typed reviews, up to three new words, a sentence to listen to and one to say aloud. Reviews are scheduled with FSRS. Every day of practice adds a tile to the wall, and every seventh earns a freeze that saves the streak on a missed day. It works offline and syncs when you are logged in.
 
+## Exam practice
+
+The Eksamen tab holds practice for two certifications: Microsoft AI-103 and Claude Certified Developer, Foundations (CCDV-F). A round is ten questions or five minutes, whichever comes first, and every answer is saved at once.
+
+- **Readiness** estimates how much of the app's questions will still be remembered in two weeks, weighted like the exam. It is not an official score.
+- **Weak topics** are listed as they show, and can be practised on their own.
+- **An exam date** gives the number of new questions to meet a day.
+- **A streak, levels and milestones** keep it going. The streak is separate from the Spanish one.
+
+The questions are original and written from public documentation, which each of them links to. The project is not affiliated with Microsoft or Anthropic.
+
 ## Run it
 
 ```bash

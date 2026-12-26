@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ExerciseView, Say } from '../components/Exercise.tsx'
 import { Close, Flag } from '../components/icons.tsx'
+import { ReportForm } from '../components/ReportForm.tsx'
 import { sentencesById } from '../content/course.ts'
 import { dayOf, finishSession, streakOf, type Day, type Rating } from '../engine/progress.ts'
 import {
@@ -18,7 +19,7 @@ import {
 import { useVisibleHeight } from '../lib/platform.ts'
 import { plural } from '../lib/plural.ts'
 import { speak, stopSpeaking } from '../lib/speech.ts'
-import { addReport, getState, setProgress } from '../lib/store.ts'
+import { getState, setProgress } from '../lib/store.ts'
 import { sync } from '../lib/sync.ts'
 import { useActiveSeconds } from '../lib/timer.ts'
 import { Wall } from './Home.tsx'
@@ -126,45 +127,14 @@ export function Session({ plan: initial, onExit }: { plan: SessionPlan; onExit: 
       </dialog>
 
       <dialog ref={report} aria-labelledby="report-title">
-        <ReportForm key={at} ex={ex} answer={answer} onClose={() => report.current?.close()} />
+        <ReportForm key={at} item={reportKey(ex)} exercise={ex} answer={answer} onClose={() => report.current?.close()} />
       </dialog>
     </>
   )
 }
 
-function ReportForm({ ex, answer, onClose }: { ex: Exercise; answer: string | null; onClose: () => void }) {
-  const [comment, setComment] = useState('')
-  const [sent, setSent] = useState(false)
-  if (sent)
-    return (
-      <>
-        <h2 id="report-title">Tak, fejlen er gemt</h2>
-        <p>Den bliver sendt, så snart appen er logget ind og på nettet.</p>
-        <button type="button" className="primary" onClick={onClose}>
-          Tilbage
-        </button>
-      </>
-    )
-  const send = () => {
-    const item = ex.items[0] ?? (ex.kind === 'learn' ? `w:${ex.word.es}` : ex.kind === 'speak' ? `s:${ex.es}` : ex.kind)
-    addReport({ item, exercise: ex, answer, comment: comment.trim() })
-    void sync()
-    setSent(true)
-  }
-  return (
-    <>
-      <h2 id="report-title">Rapportér fejl</h2>
-      <p>Øvelsen og dit svar bliver sendt med. Tiden står stille imens.</p>
-      <textarea className="field" rows={3} maxLength={1000} value={comment} onChange={(e) => setComment(e.target.value)} placeholder="Hvad er galt? (valgfrit)" aria-label="Hvad er galt?" />
-      <button type="button" className="primary" onClick={send}>
-        Send
-      </button>
-      <button type="button" className="quiet" onClick={onClose}>
-        Annullér
-      </button>
-    </>
-  )
-}
+/** What a report is filed under: the reviewed item, or what a new word or a spoken sentence would be reviewed as. */
+const reportKey = (ex: Exercise) => ex.items[0] ?? (ex.kind === 'learn' ? `w:${ex.word.es}` : ex.kind === 'speak' ? `s:${ex.es}` : ex.kind)
 
 function Feedback({ ex, grade }: { ex: Exercise; grade: Verdict }) {
   const title = !grade.ok ? 'Ikke helt' : grade.note === 'accent' ? 'Rigtigt, men husk accenterne' : grade.note === 'typo' ? 'Rigtigt, med en lille slåfejl' : 'Rigtigt'

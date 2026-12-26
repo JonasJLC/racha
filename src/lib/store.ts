@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import type { ExamId } from '../content/exams/types.ts'
 import { emptyProgress, parseProgress, type Day, type Progress } from '../engine/progress.ts'
 
 const PROGRESS = 'racha.progress'
@@ -6,7 +7,7 @@ const SETTINGS = 'racha.settings'
 const REPORTS = 'racha.reports'
 const SPEECH_LOG = 'racha.speechlog'
 
-export type Settings = { listening: boolean; sayAnswers: boolean; slow: boolean; /** Speak even when the iPhone is on silent. */ throughSilent: boolean; lastBackup?: Day }
+export type Settings = { listening: boolean; sayAnswers: boolean; slow: boolean; /** Speak even when the iPhone is on silent. */ throughSilent: boolean; lastBackup?: Day; /** The exam shown last, and the days the exams are booked for. */ exam?: ExamId; examDates?: Partial<Record<ExamId, Day>>; /** Where the app opens: the subject practised last. */ start?: 'home' | 'exams' }
 const defaults: Settings = { listening: true, sayAnswers: true, slow: false, throughSilent: true }
 
 /** A "report error" waiting to be sent. The id is made here, so sending it twice cannot save it twice. */
@@ -26,8 +27,9 @@ function loadProgress(): Progress {
   const parsed = parseProgress(stored)
   // Never overwrite something unreadable: it may be the only copy of months of practice.
   if (raw && !parsed) localStorage.setItem(`${PROGRESS}.unreadable`, raw)
-  // The same goes for the version 1 original, should its conversion ever turn out to be wrong.
-  if (raw && (stored as { version?: number } | null)?.version === 1) localStorage.setItem(`${PROGRESS}.v1`, raw)
+  // The same goes for originals from older versions, should their conversion ever turn out to be wrong.
+  const version = (stored as { version?: number } | null)?.version
+  if (raw && (version === 1 || version === 2)) localStorage.setItem(`${PROGRESS}.v${version}`, raw)
   return parsed ?? emptyProgress()
 }
 

@@ -19,7 +19,15 @@ function Switch({ label, hint, on, onChange }: { label: string; hint: string; on
   )
 }
 
-const summary = (p: Progress) => `${plural(Object.keys(p.days).length, 'dags øvelse', 'dages øvelse')} og ${plural(Object.keys(p.items).length, 'ord eller sætning', 'ord og sætninger')}`
+const summary = (p: Progress) => {
+  const days = new Set([...Object.keys(p.days), ...Object.keys(p.exams.days)]).size
+  const parts = [plural(days, 'dags øvelse', 'dages øvelse'), plural(Object.keys(p.items).length, 'ord eller sætning', 'ord og sætninger')]
+  const answers = Object.keys(p.exams.answers).length
+  if (answers) parts.push(plural(answers, 'eksamensspørgsmål', 'eksamensspørgsmål'))
+  return `${parts.slice(0, -1).join(', ')} og ${parts.at(-1)}`
+}
+
+const isEmpty = (p: Progress) => [p.days, p.items, p.exams.days, p.exams.answers].every((part) => Object.keys(part).length === 0)
 
 /** Taps on the version that open the speech test. It is a trial for version 2, not something to stumble upon. */
 const TAPS = 5
@@ -57,7 +65,7 @@ export function Settings({ onSpeechTest }: { onSpeechTest: () => void }) {
     setPending(p)
     dialog.current?.showModal()
   }
-  const erasing = pending !== null && Object.keys(pending.days).length === 0
+  const erasing = pending !== null && isEmpty(pending)
 
   return (
     <main className="screen settings">
