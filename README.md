@@ -22,6 +22,16 @@ pnpm install
 pnpm dev
 ```
 
+## Record the voice
+
+Everything the app says is a recorded clip in `public/voice`, so it sounds the same every time, also offline and with the phone on silent. After changing words or sentences in the course:
+
+1. Install ffmpeg and run `pip install piper-tts`.
+2. Download `es_ES-sharvard-medium.onnx` and `es_ES-sharvard-medium.onnx.json` from https://huggingface.co/rhasspy/piper-voices/tree/main/es/es_ES/sharvard/medium.
+3. Run `PIPER_VOICE=path/to/es_ES-sharvard-medium.onnx pnpm voice`. Only missing clips are recorded. No two takes are quite alike, so to redo an unclear one, delete it and run the command again.
+
+The voice is a [Piper](https://huggingface.co/rhasspy/piper-voices) model trained on the [Sharvard Corpus](https://datashare.ed.ac.uk/handle/10283/574), licensed under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
+
 ## Put it on an iPhone
 
 1. Open https://jonasjlc.github.io/racha/ in Safari.

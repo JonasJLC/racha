@@ -33,7 +33,7 @@ const ERRORS: Record<string, string> = {
   network: 'Der er ingen forbindelse til talegenkendelsen.',
 }
 
-const PHRASE = 'Quiero un café con leche, por favor'
+const PHRASE = 'Un café con leche, por favor'
 
 /** Tries Spanish speech recognition on the phone. The outcome decides how speaking is checked in version 2. */
 export function SpeechTest({ onClose }: { onClose: () => void }) {
@@ -154,7 +154,7 @@ export function SpeechTest({ onClose }: { onClose: () => void }) {
         className="secondary"
         onClick={() => {
           stop.current?.()
-          speak(PHRASE, { isTapped: true })
+          void speak(PHRASE, { isTapped: true })
         }}
       >
         Hør sætningen

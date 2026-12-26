@@ -1,4 +1,4 @@
-import type { Lesson, Sentence, Unit, Word } from './types'
+import type { Lesson, Sentence, Unit, Word } from './types.ts'
 
 const w = (es: string, da: string, note?: string): Word => ({ es, da, note })
 const s = (es: string, da: string, ...altEs: string[]): Sentence => ({ es, da, altEs })

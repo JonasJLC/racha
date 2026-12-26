@@ -18,7 +18,7 @@ import {
 } from '../engine/session.ts'
 import { useVisibleHeight } from '../lib/platform.ts'
 import { plural } from '../lib/plural.ts'
-import { speak, stopSpeaking } from '../lib/speech.ts'
+import { preloadSpeech, speak, stopSpeaking, unlockSound } from '../lib/speech.ts'
 import { getState, setProgress } from '../lib/store.ts'
 import { sync } from '../lib/sync.ts'
 import { useActiveSeconds } from '../lib/timer.ts'
@@ -37,7 +37,15 @@ export function Session({ plan: initial, onExit }: { plan: SessionPlan; onExit: 
   const report = useRef<HTMLDialogElement>(null)
   const main = useRef<HTMLElement>(null)
   const seconds = useActiveSeconds(() => Boolean(quit.current?.open || report.current?.open))
-  useEffect(() => stopSpeaking, [])
+  useEffect(() => {
+    preloadSpeech(initial.steps.flatMap(({ ex }) => spokenIn(ex)))
+    // Any tap will do, so that the sound is also ready after the app has been in the background.
+    document.addEventListener('click', unlockSound, true)
+    return () => {
+      document.removeEventListener('click', unlockSound, true)
+      stopSpeaking()
+    }
+  }, [initial])
 
   if (finishedOn) return <Finished today={finishedOn} results={results} onExit={onExit} />
 
@@ -47,6 +55,7 @@ export function Session({ plan: initial, onExit }: { plan: SessionPlan; onExit: 
   const isAudio = 'from' in ex && ex.from === 'audio'
 
   const next = () => {
+    stopSpeaking()
     const following = nextStep(plan, shown, seconds())
     if (following === null) {
       const today = dayOf(new Date())
@@ -68,7 +77,7 @@ export function Session({ plan: initial, onExit }: { plan: SessionPlan; onExit: 
     const g = gradeExercise(ex, answer)
     setGrade(g)
     setResults((r) => ({ ...r, ...Object.fromEntries(ex.items.map((key) => [key, ratingOf(g)])) }))
-    if (getState().settings.sayAnswers && 'es' in ex) speak(ex.es)
+    if (getState().settings.sayAnswers && 'es' in ex) void speak(ex.es)
   }
 
   const cannotListen = () =>
@@ -132,6 +141,8 @@ export function Session({ plan: initial, onExit }: { plan: SessionPlan; onExit: 
     </>
   )
 }
+
+const spokenIn = (ex: Exercise) => ('es' in ex ? [ex.es] : ex.kind === 'learn' ? [ex.word.es, ...(ex.example ? [ex.example.es] : [])] : [])
 
 /** What a report is filed under: the reviewed item, or what a new word or a spoken sentence would be reviewed as. */
 const reportKey = (ex: Exercise) => ex.items[0] ?? (ex.kind === 'learn' ? `w:${ex.word.es}` : ex.kind === 'speak' ? `s:${ex.es}` : ex.kind)

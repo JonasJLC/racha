@@ -6,6 +6,7 @@ import { dayOf } from './engine/progress.ts'
 import { dailySession, type SessionPlan } from './engine/session.ts'
 import { planRound, type Focus, type RoundQuestion } from './engine/exam.ts'
 import type { Exam } from './content/exams/types.ts'
+import { unlockSound } from './lib/speech.ts'
 import { getState, setSettings } from './lib/store.ts'
 import { startSync } from './lib/sync.ts'
 import { ExamRound } from './screens/ExamRound.tsx'
@@ -41,6 +42,7 @@ export function App() {
   }
 
   const start = () => {
+    unlockSound()
     const { progress, settings } = getState()
     // Asks the browser not to clear progress when storage runs low.
     void navigator.storage?.persist?.()

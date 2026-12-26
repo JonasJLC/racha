@@ -8,6 +8,7 @@
     "build": "tsc -b && vite build",
     "icons": "for s in 180:apple-touch-icon 192:icon-192 512:icon-512; do rsvg-convert -w ${s%%:*} public/icon.svg -o public/${s#*:}.png; done",
     "preview": "vite preview",
+    "voice": "node scripts/voice.ts",
     "lint": "oxlint",
     "test": "vitest run",
     "prepare": "git config core.hooksPath .githooks || true"
