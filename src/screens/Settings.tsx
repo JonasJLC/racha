@@ -1,9 +1,9 @@
 import { useRef, useState } from 'react'
 import { Account } from '../components/Account.tsx'
+import { Say } from '../components/Exercise.tsx'
 import { asReplacement, dayOf, emptyProgress, parseProgress, type Progress } from '../engine/progress.ts'
 import { saveFile } from '../lib/platform.ts'
 import { plural } from '../lib/plural.ts'
-import { canPlayThroughSilentMode, speak, useVoiceName } from '../lib/speech.ts'
 import { setProgress, setSettings, useStore } from '../lib/store.ts'
 import { isSyncAvailable, sync } from '../lib/sync.ts'
 
@@ -34,7 +34,6 @@ const TAPS = 5
 
 export function Settings({ onSpeechTest }: { onSpeechTest: () => void }) {
   const { progress, settings } = useStore()
-  const voice = useVoiceName()
   const file = useRef<HTMLInputElement>(null)
   const dialog = useRef<HTMLDialogElement>(null)
   const [pending, setPending] = useState<Progress | null>(null)
@@ -83,15 +82,13 @@ export function Settings({ onSpeechTest }: { onSpeechTest: () => void }) {
         <Switch label="Lytteøvelser" hint="Slå fra, når du ikke kan have lyd på" on={settings.listening} onChange={(listening) => setSettings({ listening })} />
         <Switch label="Sig svaret" hint="Hør det spanske efter hver øvelse" on={settings.sayAnswers} onChange={(sayAnswers) => setSettings({ sayAnswers })} />
         <Switch label="Tal langsomt" hint="Gælder alt, hvad appen siger" on={settings.slow} onChange={(slow) => setSettings({ slow })} />
-        {canPlayThroughSilentMode && (
-          <Switch label="Lyd på lydløs" hint="Hør det spanske, selv om telefonen er på lydløs. Musik fra andre apps kan stoppe." on={settings.throughSilent} onChange={(throughSilent) => setSettings({ throughSilent })} />
-        )}
-        <button type="button" className="row" onClick={() => speak('Hola, ¿cómo te llamas?', { isTapped: true })}>
+        <div className="row">
           <span>
-            Prøv stemmen
-            <span className="sub">{voice ? `Bruger ${voice}` : 'Ingen spansk stemme fundet på denne enhed'}</span>
+            Prøv lyden
+            <span className="sub">Kan også høres, når telefonen er på lydløs</span>
           </span>
-        </button>
+          <Say text="Hola, ¿cómo te llamas?" />
+        </div>
       </section>
 
       <section>

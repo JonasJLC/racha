@@ -10,7 +10,7 @@ export default defineConfig({
     VitePWA({
       // 'prompt', not 'autoUpdate': an automatic reload could throw away a lesson in progress.
       registerType: 'prompt',
-      workbox: { globPatterns: ['**/*.{js,css,html,woff2,png,svg}'] },
+      workbox: { globPatterns: ['**/*.{js,css,html,woff2,png,svg,mp3}'] },
       manifest: {
         name: 'racha',
         short_name: 'racha',

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Exercise } from '../engine/session.ts'
-import { speak } from '../lib/speech.ts'
+import { speak, useIsSaying } from '../lib/speech.ts'
 import { Speaker } from './icons.tsx'
 
 type Of<K extends Exercise['kind']> = Extract<Exercise, { kind: K }>
@@ -8,29 +8,36 @@ type Of<K extends Exercise['kind']> = Extract<Exercise, { kind: K }>
 /** Every exercise reports its current answer, or null while there is nothing to check yet. */
 type Props<K extends Exercise['kind']> = { ex: Of<K>; locked: boolean; onAnswer: (answer: string | null) => void }
 
-export function Say({ text, big }: { text: string; big?: boolean }) {
+/** The one button that says something. It is filled while its text is heard. hidden: the text is the answer, so it is not given away. */
+export function Say({ text, big, hidden }: { text: string; big?: boolean; hidden?: boolean }) {
+  const isSaying = useIsSaying(text)
   return (
-    <button type="button" className={big ? 'say big' : 'say'} onClick={() => speak(text, { isTapped: true })} aria-label={big ? 'Afspil igen' : `Lyt: ${text}`}>
+    <button
+      type="button"
+      className={`say${big ? ' big' : ''}${isSaying ? ' saying' : ''}`}
+      onClick={() => void speak(text, { isTapped: true })}
+      aria-label={hidden ? 'Afspil igen' : `Lyt: ${text}`}
+    >
       <Speaker size={big ? 34 : 22} />
     </button>
   )
 }
 
-function Prompt({ from, text, slowable }: { from: 'es' | 'da' | 'audio'; text: string; slowable?: boolean }) {
-  useEffect(() => {
-    if (from === 'audio') speak(text)
-  }, [from, text])
-  if (from === 'audio')
-    return (
-      <div className="prompt audio">
-        <Say text={text} big />
-        {slowable && (
-          <button type="button" className="quiet" onClick={() => speak(text, { slow: true, isTapped: true })}>
-            Langsommere
-          </button>
-        )}
-      </div>
-    )
+/** For what is there to be heard: it plays by itself, and can be played again or slower. */
+function Listen({ text, hidden }: { text: string; hidden?: boolean }) {
+  useEffect(() => void speak(text), [text])
+  return (
+    <div className="listen">
+      <Say text={text} big hidden={hidden} />
+      <button type="button" className="quiet" onClick={() => void speak(text, { slower: true, isTapped: true })}>
+        Langsommere
+      </button>
+    </div>
+  )
+}
+
+function Prompt({ from, text }: { from: 'es' | 'da' | 'audio'; text: string }) {
+  if (from === 'audio') return <Listen text={text} hidden />
   return (
     <div className="prompt">
       {from === 'es' && <Say text={text} />}
@@ -94,12 +101,11 @@ export function TipBody({ lines }: { lines: string[] }) {
 
 function Learn({ ex }: Props<'learn'>) {
   const { es, da, note } = ex.word
-  useEffect(() => speak(es), [es])
   return (
     <>
       <Title>Nyt ord</Title>
       <div className="learn">
-        <Say text={es} big />
+        <Listen text={es} />
         <p className="learn-es" lang="es">{es}</p>
         <p className="learn-da">{da}</p>
         {ex.example && (
@@ -136,7 +142,7 @@ function Build({ ex, locked, onAnswer }: Props<'build'>) {
   return (
     <>
       <Title>{ex.from === 'audio' ? 'Byg det, du hører' : 'Sig det på spansk'}</Title>
-      <Prompt from={ex.from} text={ex.prompt} slowable />
+      <Prompt from={ex.from} text={ex.prompt} />
       <div className="answer-line" role="group" aria-label="Dit svar" lang="es">
         {picked.map((i) => (
           <button key={i} type="button" className="word" disabled={locked} aria-label={`Fjern ${ex.tiles[i]}`} onClick={() => change(picked.filter((p) => p !== i))}>
@@ -203,12 +209,11 @@ function Type({ ex, locked, onAnswer }: Props<'type'>) {
 }
 
 function Speak({ ex }: Props<'speak'>) {
-  useEffect(() => speak(ex.es), [ex.es])
   return (
     <>
       <Title>Lyt, og sig det højt</Title>
       <div className="learn">
-        <Say text={ex.es} big />
+        <Listen text={ex.es} />
         <p className="learn-es" lang="es">{ex.es}</p>
         <p className="learn-da">{ex.da}</p>
         <p className="note">Sig det gerne to gange. Din udtale bliver ikke tjekket endnu.</p>
