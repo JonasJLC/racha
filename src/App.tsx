@@ -26,7 +26,7 @@ const TABS = [
 
 export function App() {
   const [tab, setTab] = useState<(typeof TABS)[number][0] | 'speech-test'>(() => getState().settings.start ?? 'home')
-  const [plan, setPlan] = useState<SessionPlan | null>(null)
+  const [plan, setPlan] = useState<{ round: number; plan: SessionPlan } | null>(null)
   const [round, setRound] = useState<{ exam: Exam; questions: RoundQuestion[] } | null>(null)
   const {
     needRefresh: [needRefresh],
@@ -46,7 +46,8 @@ export function App() {
     const { progress, settings } = getState()
     // Asks the browser not to clear progress when storage runs low.
     void navigator.storage?.persist?.()
-    setPlan(dailySession(progress, dayOf(new Date()), settings))
+    const plan = dailySession(progress, dayOf(new Date()), settings)
+    setPlan((last) => ({ round: (last?.round ?? 0) + 1, plan }))
   }
 
   const startRound = (exam: Exam, focus?: Focus) => {
@@ -69,7 +70,9 @@ export function App() {
     return (
       <>
         <Session
-          plan={plan}
+          key={plan.round}
+          plan={plan.plan}
+          onNext={start}
           onExit={() => {
             setPlan(null)
             window.scrollTo(0, 0)

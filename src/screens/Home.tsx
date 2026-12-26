@@ -1,5 +1,6 @@
 import { Tile } from '../components/Tile.tsx'
-import { addDays, dueItems, newWords, streakOf, weekday, type Day, type Progress } from '../engine/progress.ts'
+import { addDays, streakOf, weekday, type Day, type Progress } from '../engine/progress.ts'
+import { levelText, outlook } from '../lib/course-text.ts'
 import { isIPhone, isStandalone } from '../lib/platform.ts'
 import { plural } from '../lib/plural.ts'
 import { useStore } from '../lib/store.ts'
@@ -39,14 +40,6 @@ function headline(days: Progress['days'], today: Day): [string, string] {
   return [title, `Øv i dag, så bliver det ${current + 1}.`]
 }
 
-/** What today's session will hold, in words. */
-function outlook(p: Progress, today: Day): string {
-  const due = dueItems(p, today).length
-  const fresh = newWords(p, today).length
-  const parts = [due && `${due} til gentagelse`, fresh && plural(fresh, 'nyt ord', 'nye ord')].filter(Boolean)
-  return parts.join(' og ') || 'Lyt, tal og genopfrisk det sværeste'
-}
-
 export function Home({ onStart, update }: { onStart: () => void; update?: () => void }) {
   const { progress } = useStore()
   const today = useToday()
@@ -71,9 +64,13 @@ export function Home({ onStart, update }: { onStart: () => void; update?: () => 
       <p className="lead">{line}</p>
       <Wall days={progress.days} today={today} />
       <button type="button" className={isDone ? 'secondary tall' : 'primary tall'} onClick={onStart}>
-        {isDone ? 'Tag en runde mere' : 'Start'}
+        {isDone ? 'Næste runde' : 'Start'}
       </button>
-      <p className="lead center">{outlook(progress, today)}</p>
+      <p className="lead center">
+        {levelText(progress)}
+        <br />
+        {outlook(progress, today)}
+      </p>
       <p className="freezes">
         <span className="mini"><Tile state="frozen" /></span>
         <span>

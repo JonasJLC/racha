@@ -98,10 +98,40 @@ test('reviews are typed, and new words are skipped when more is due than fits', 
   expect(crowded.steps.filter((s) => s.phase === 'review').every((s) => s.ex.kind === 'type')).toBe(true)
 })
 
-test('a second round the same day offers the shakiest words again', () => {
-  const day1 = finishSession(emptyProgress(), { 'w:hola': 'good', 'w:adiós': 'again', 'w:gracias': 'good' }, TODAY)
-  const plan = dailySession(day1, TODAY, { listening: true, rng: seeded(1) })
-  expect([count(plan, 'review'), count(plan, 'new')]).toEqual([3, 0])
+/** Plays every step of a round, all answered right. */
+const playRight = (p: Progress, plan: SessionPlan) =>
+  finishSession(p, Object.fromEntries(plan.steps.flatMap((s) => s.ex.items.map((key) => [key, 'good'] as [string, Rating]))), TODAY)
+const typed = (plan: SessionPlan, kind: 'w:' | 's:') =>
+  plan.steps.filter((s) => s.phase === 'review').flatMap((s) => s.ex.items.filter((key) => key.startsWith(kind)))
+const learnt = (plan: SessionPlan) => plan.steps.flatMap(({ ex }) => (ex.kind === 'learn' ? [ex.word.es] : []))
+
+test('every extra round the same day brings new words, asks for the latest in writing, and adds a sentence', () => {
+  let p = emptyProgress()
+  let before: string[] = []
+  for (let round = 0; round < 8; round++) {
+    const plan = dailySession(p, TODAY, { listening: true, rng: seeded(round + 1) })
+    plan.steps.forEach((s) => check(s.ex))
+    expect(learnt(plan)).toEqual(words.slice(round * 3, round * 3 + 3).map((w) => w.es))
+    expect(typed(plan, 'w:').sort()).toEqual(before.map(wordKey).sort())
+    // The first words only make up a few sentences.
+    if (round > 1) expect(typed(plan, 's:')).toHaveLength(Math.min(round + 1, 6))
+    before = learnt(plan)
+    p = playRight(p, plan)
+  }
+})
+
+test('an extra round takes the reviews that are still due first', () => {
+  const p = withDue(30)
+  const first = dailySession(p, TODAY, { listening: true, rng: seeded(1) })
+  const second = dailySession(playRight(p, first), TODAY, { listening: true, rng: seeded(2) })
+  expect(count(second, 'review')).toBe(13)
+  expect(typed(second, 'w:').filter((key) => typed(first, 'w:').includes(key))).toEqual([])
+})
+
+test('with every word met and nothing due, a round still has reviews', () => {
+  const p = finishSession(emptyProgress(), Object.fromEntries(words.map((w) => [wordKey(w.es), 'good'] as [string, Rating])), TODAY)
+  const plan = dailySession(p, TODAY, { listening: true, rng: seeded(1) })
+  expect([count(plan, 'review'), count(plan, 'new'), typed(plan, 's:').length]).toEqual([9, 0, 2])
 })
 
 /** Plays a plan with fixed seconds per typed answer and per other step, and returns the steps shown. */

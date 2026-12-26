@@ -2,7 +2,7 @@ import { course, lessons, sentences, sentencesById, words, wordsById } from '../
 import type { Sentence, Unit, Word } from '../content/types.ts'
 import { explainText, meaningOf } from './explain.ts'
 import { gradeText, withPronounVariants, type Grade } from './grade.ts'
-import { dueItems, newWords, sentenceKey, weakestItems, wordKey, type Day, type Progress, type Rating } from './progress.ts'
+import { dueItems, NEW_PER_ROUND, newWords, sentenceKey, weakestItems, wordKey, type Day, type Progress, type Rating } from './progress.ts'
 import { fold, isName, singulars, tileLabels, tokens } from './text.ts'
 
 export type Rng = () => number
@@ -34,6 +34,11 @@ const REVIEW_SECONDS = 10
 /** Kept free for testing each new word that has been shown. */
 const TEST_SECONDS = 5
 const REVIEWS = SECONDS.review / REVIEW_SECONDS
+/** In an extra round, the sentences to write are drawn from this many of the latest the learner can understand. */
+const LATEST_SENTENCES = 12
+const MAX_WRITTEN = 6
+/** With every word met and nothing due, the reviews are drawn from this many of the shakiest items. */
+const SHAKIEST = 30
 
 function shuffle<T>(list: readonly T[], rng: Rng): T[] {
   const out = [...list]
@@ -106,23 +111,48 @@ export function listenTo(s: Sentence, pool: Word[], rng: Rng): Exercise {
 
 export type SessionOptions = { listening: boolean; rng?: Rng }
 
-/**
- * Today's session: review, new words, listening and speaking.
- * When more reviews are due than fit, they take over the time for new words.
- */
-export function dailySession(p: Progress, today: Day, { listening, rng = Math.random }: SessionOptions): SessionPlan {
+/** What the next round holds. When more reviews are due than fit, they take over the time for new words. */
+export function upcoming(p: Progress, today: Day) {
   const due = dueItems(p, today)
   const crowded = due.length > REVIEWS
-  const fresh = crowded ? [] : newWords(p, today)
-  const reviewSeconds = SECONDS.review + (crowded ? SECONDS.new : 0)
-  // With nothing due and nothing new, a second round the same day still has something to offer.
-  const keys = due.length || fresh.length ? due : weakestItems(p)
-  const reviews = keys.slice(0, Math.floor(reviewSeconds / REVIEW_SECONDS)).flatMap((key) => typeItem(key) ?? [])
+  return { due, crowded, fresh: crowded ? [] : newWords(p) }
+}
 
-  const steps: Step[] = shuffle(reviews, rng).map((ex) => ({ phase: 'review', ex }))
+/**
+ * Fills the time that due reviews leave free. An extra round the same day is harder than the one before:
+ * the latest words now have to be written, followed by whole sentences, one more for each round.
+ */
+function extraReviews(p: Progress, today: Day, met: Word[], rng: Rng): string[] {
+  const { due, fresh } = upcoming(p, today)
+  const room = Math.max(0, REVIEWS - due.length)
+  const rounds = p.days[today] ?? 0
+  const known = tokensOf(met)
+  const written = rounds
+    ? sample(
+        sentences.filter((s) => unknownIn(s, known) === 0 && !due.includes(sentenceKey(s.es))).slice(-LATEST_SENTENCES),
+        Math.min(rounds + 1, MAX_WRITTEN, room),
+        rng,
+      ).map((s) => sentenceKey(s.es))
+    : []
+  const isFree = (key: string) => !due.includes(key) && !written.includes(key)
+  const latest = rounds ? shuffle(met.slice(-NEW_PER_ROUND), rng).map((w) => wordKey(w.es)) : []
+  const others = fresh.length || due.length ? latest : sample(weakestItems(p).filter(isFree).slice(0, SHAKIEST), room, rng)
+  return [...others.filter(isFree).slice(0, room - written.length), ...written]
+}
+
+/** One round: review, new words, listening and speaking. */
+export function dailySession(p: Progress, today: Day, { listening, rng = Math.random }: SessionOptions): SessionPlan {
+  const { due, crowded, fresh } = upcoming(p, today)
+  const reviewSeconds = SECONDS.review + (crowded ? SECONDS.new : 0)
+  const met = words.filter((w) => p.items[wordKey(w.es)])
+  const reviews = [
+    ...shuffle(due.slice(0, Math.floor(reviewSeconds / REVIEW_SECONDS)), rng),
+    ...extraReviews(p, today, met, rng),
+  ]
+
+  const steps: Step[] = reviews.flatMap((key) => typeItem(key) ?? []).map((ex) => ({ phase: 'review', ex }))
   const add = (phase: Phase, ...list: Exercise[]) => steps.push(...list.map((ex) => ({ phase, ex })))
 
-  const met = words.filter((w) => p.items[wordKey(w.es)])
   const pool = [...met, ...fresh]
   const known = tokensOf(pool)
   for (const word of fresh) {
@@ -132,9 +162,12 @@ export function dailySession(p: Progress, today: Day, { listening, rng = Math.ra
   }
   add('new', ...shuffle(fresh, rng).map((w, i) => chooseWord(w, listening && i % 2 === 1 ? 'audio' : 'es', rng)))
 
-  // Sentences the learner can understand, today's words first.
+  // Sentences the learner can understand: not one already written in this round if it can be helped, then the new words first.
+  const isWritten = (s: Sentence) => Number(reviews.includes(sentenceKey(s.es)))
   const usesFresh = (s: Sentence) => Number(fresh.some((w) => uses(s, w)))
-  const ready = shuffle(sentences.filter((s) => unknownIn(s, known) === 0), rng).sort((a, b) => usesFresh(b) - usesFresh(a))
+  const ready = shuffle(sentences.filter((s) => unknownIn(s, known) === 0), rng).sort(
+    (a, b) => isWritten(a) - isWritten(b) || usesFresh(b) - usesFresh(a),
+  )
   const [toHear, toSay = toHear] = ready
   if (toHear) {
     const ex = listenTo(toHear, pool, rng)

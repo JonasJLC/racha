@@ -3,7 +3,7 @@ import { ExerciseView, Say } from '../components/Exercise.tsx'
 import { Close, Flag } from '../components/icons.tsx'
 import { ReportForm } from '../components/ReportForm.tsx'
 import { sentencesById } from '../content/course.ts'
-import { dayOf, finishSession, streakOf, type Day, type Rating } from '../engine/progress.ts'
+import { dayOf, finishSession, levelOf, streakOf, type Day, type Rating } from '../engine/progress.ts'
 import {
   gradeExercise,
   isGraded,
@@ -16,6 +16,7 @@ import {
   type SessionPlan,
   type Verdict,
 } from '../engine/session.ts'
+import { levelText, outlook } from '../lib/course-text.ts'
 import { useVisibleHeight } from '../lib/platform.ts'
 import { plural } from '../lib/plural.ts'
 import { preloadSpeech, speak, stopSpeaking, unlockSound } from '../lib/speech.ts'
@@ -24,7 +25,9 @@ import { sync } from '../lib/sync.ts'
 import { useActiveSeconds } from '../lib/timer.ts'
 import { Wall } from './Home.tsx'
 
-export function Session({ plan: initial, onExit }: { plan: SessionPlan; onExit: () => void }) {
+type Props = { plan: SessionPlan; /** Starts another round. */ onNext: () => void; onExit: () => void }
+
+export function Session({ plan: initial, onNext, onExit }: Props) {
   useVisibleHeight()
   const [plan, setPlan] = useState(initial)
   const [shown, setShown] = useState<number[]>(() => [nextStep(initial, [], 0) ?? 0])
@@ -33,6 +36,7 @@ export function Session({ plan: initial, onExit }: { plan: SessionPlan; onExit: 
   const [grade, setGrade] = useState<Verdict | null>(null)
   const [results, setResults] = useState<Record<string, Rating>>({})
   const [finishedOn, setFinishedOn] = useState<Day>()
+  const [levelBefore] = useState(() => levelOf(getState().progress)?.number)
   const quit = useRef<HTMLDialogElement>(null)
   const report = useRef<HTMLDialogElement>(null)
   const main = useRef<HTMLElement>(null)
@@ -47,7 +51,7 @@ export function Session({ plan: initial, onExit }: { plan: SessionPlan; onExit: 
     }
   }, [initial])
 
-  if (finishedOn) return <Finished today={finishedOn} results={results} onExit={onExit} />
+  if (finishedOn) return <Finished today={finishedOn} results={results} levelBefore={levelBefore} onNext={onNext} onExit={onExit} />
 
   const at = shown.at(-1)!
   const { ex } = plan.steps[at]
@@ -162,17 +166,21 @@ function Feedback({ ex, grade }: { ex: Exercise; grade: Verdict }) {
   )
 }
 
-function Finished({ today, results, onExit }: { today: Day; results: Record<string, Rating>; onExit: () => void }) {
+type FinishedProps = { today: Day; results: Record<string, Rating>; levelBefore?: number; onNext: () => void; onExit: () => void }
+
+function Finished({ today, results, levelBefore, onNext, onExit }: FinishedProps) {
   const { progress } = getState()
   const { current } = streakOf(progress.days, today)
   const all = Object.values(results)
   const right = all.filter((r) => r !== 'again').length
-  const first = progress.days[today] === 1
+  const rounds = progress.days[today]
+  const first = rounds === 1
+  const isNewLevel = levelOf(progress)?.number !== levelBefore
   return (
     <div className="session finished">
       <main>
-        <h1>{current === 1 ? 'Første dag er lagt' : `${current} dage i træk`}</h1>
-        <p className="lead">{first ? 'Dagens flise er på væggen.' : 'Endnu en runde klaret i dag.'}</p>
+        <h1>{!first ? `Runde ${rounds} er klaret` : current === 1 ? 'Første dag er lagt' : `${current} dage i træk`}</h1>
+        <p className="lead">{first ? 'Dagens flise er på væggen.' : 'Du rykker videre for hver runde, du tager.'}</p>
         <Wall days={progress.days} today={today} fresh={first} />
         {all.length > 0 && (
           <p className="lead">
@@ -181,10 +189,17 @@ function Finished({ today, results, onExit }: { today: Day; results: Record<stri
               : `${right} af ${all.length} var rigtige. Resten kommer igen i morgen.`}
           </p>
         )}
+        <p className="lead">
+          {isNewLevel && <strong>Nyt niveau! </strong>}
+          {levelText(progress)}. Næste runde: {outlook(progress, today).toLowerCase()}.
+        </p>
       </main>
       <footer>
-        <button type="button" className="primary" onClick={onExit}>
-          Færdig
+        <button type="button" className="primary" onClick={onNext}>
+          Næste runde
+        </button>
+        <button type="button" className="quiet" onClick={onExit}>
+          Færdig for i dag
         </button>
       </footer>
     </div>
