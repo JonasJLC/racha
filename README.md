@@ -2,7 +2,7 @@
 
 Three minutes of Spanish a day. A personal web app for learning the Spanish of Spain from zero, in Danish, made to be installed on an iPhone.
 
-One button starts the day's session: typed reviews, up to three new words, a sentence to listen to and one to say aloud. Reviews are scheduled with FSRS. Every day of practice adds a tile to the wall, and every seventh earns a freeze that saves the streak on a missed day. It works offline and syncs when you are logged in.
+One button starts the day's session: typed reviews, up to three new words, a sentence to listen to and one to say aloud. With more time, further rounds the same day bring three new words each and more sentences to write. Reviews are scheduled with FSRS. Every day of practice adds a tile to the wall, and every seventh earns a freeze that saves the streak on a missed day. It works offline and syncs when you are logged in.
 
 ## Exam practice
 

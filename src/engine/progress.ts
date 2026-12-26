@@ -1,5 +1,5 @@
 import { FSRS6_DEFAULT_WEIGHTS, FSRS6Model } from 'ts-fsrs/models/fsrs-6'
-import { sentencesById, words, wordsById } from '../content/course.ts'
+import { lessons, sentencesById, words, wordsById } from '../content/course.ts'
 import type { Word } from '../content/types.ts'
 import { emptyExams, mergeExams, parseExams, type ExamProgress } from './exam-progress.ts'
 import { isDay, isItem, isMap, areDays, type Fields } from './validate.ts'
@@ -89,7 +89,7 @@ export function streakOf(days: Progress['days'], today: Day): Streak {
   return out
 }
 
-/** Whole days only: the session is once a day, so FSRS's steps within a day are switched off. */
+/** Whole days only: a second round the same day proves little about memory, so FSRS's steps within a day are switched off. */
 const fsrs = FSRS6Model.create({
   config: { weights: [...FSRS6_DEFAULT_WEIGHTS], enableShortTerm: false, numRelearningSteps: 0 },
 })
@@ -135,12 +135,17 @@ export const dueItems = (p: Progress, today: Day) =>
 /** What to practise when nothing is due: the shakiest items first. */
 export const weakestItems = (p: Progress) => keysBy(p, () => true, (a, b) => a.s - b.s)
 
-const NEW_PER_DAY = 3
+export const NEW_PER_ROUND = 3
 
-/** The next words in course order, minus what was already introduced today. */
-export function newWords(p: Progress, today: Day): Word[] {
-  const introduced = Object.entries(p.items).filter(([key, i]) => key.startsWith('w:') && i.since === today).length
-  return words.filter((w) => !p.items[wordKey(w.es)]).slice(0, Math.max(0, NEW_PER_DAY - introduced))
+/** The next words in course order. There is no limit per day: every round moves on. */
+export const newWords = (p: Progress): Word[] => words.filter((w) => !p.items[wordKey(w.es)]).slice(0, NEW_PER_ROUND)
+
+export type Level = { number: number; title: string }
+
+/** The level is the lesson the next new word belongs to. Undefined once every word has been met. */
+export function levelOf(p: Progress): Level | undefined {
+  const at = lessons.findIndex((l) => l.words.some((w) => !p.items[wordKey(w.es)]))
+  return at < 0 ? undefined : { number: at + 1, title: lessons[at].title }
 }
 
 /** Adds the days of an older copy that still count. */

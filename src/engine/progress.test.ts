@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest'
+import { lessons, words } from '../content/course.ts'
 import {
   addDays,
   asReplacement,
@@ -6,6 +7,7 @@ import {
   dueItems,
   emptyProgress,
   finishSession,
+  levelOf,
   mergeProgress,
   newWords,
   parseProgress,
@@ -79,11 +81,19 @@ test('a new sentence joins the reviews only when it was missed', () => {
   expect(Object.keys(p.items)).toEqual(['s:No, gracias'])
 })
 
-test('three new words a day, in course order', () => {
-  expect(newWords(emptyProgress(), '2026-12-01').map((w) => w.es)).toEqual(['hola', 'adiós', 'gracias'])
+test('three new words a round, in course order', () => {
+  expect(newWords(emptyProgress()).map((w) => w.es)).toEqual(['hola', 'adiós', 'gracias'])
   const p = finishSession(emptyProgress(), { 'w:hola': 'good', 'w:adiós': 'again' }, '2026-12-01')
-  expect(newWords(p, '2026-12-01').map((w) => w.es)).toEqual(['gracias'])
-  expect(newWords(p, '2026-12-02')).toHaveLength(3)
+  expect(newWords(p).map((w) => w.es)).toEqual(['gracias', 'buenos días', 'buenas noches'])
+})
+
+test('the level rises when every word of a lesson has been met, and ends with the course', () => {
+  const met = (list: typeof words) => finishSession(emptyProgress(), Object.fromEntries(list.map((w) => [`w:${w.es}`, 'good' as const])), '2026-12-01')
+  const { length } = lessons[0].words
+  expect(levelOf(emptyProgress())?.number).toBe(1)
+  expect(levelOf(met(words.slice(0, length - 1)))?.number).toBe(1)
+  expect(levelOf(met(words.slice(0, length)))).toEqual({ number: 2, title: lessons[1].title })
+  expect(levelOf(met(words))).toBeUndefined()
 })
 
 const version1 = {
